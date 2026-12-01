@@ -21,6 +21,7 @@ static const struct note SOUNDS[SOUND_COUNT][NOTE_CAPACITY] = {
     [SOUND_BONUS_SPAWN] = {{988.0f, 50}, {740.0f, 50}, {988.0f, 70}},
     [SOUND_BONUS_TAKE] = {{523.0f, 50}, {659.0f, 50}, {784.0f, 50}, {1047.0f, 110}},
     [SOUND_BITE] = {{220.0f, 60}, {165.0f, 90}},
+    [SOUND_PORTAL] = {{330.0f, 35}, {660.0f, 35}, {1320.0f, 45}},
     [SOUND_DIE] = {{330.0f, 100}, {262.0f, 100}, {196.0f, 110}, {131.0f, 220}},
     [SOUND_FINISH] = {{784.0f, 90}, {988.0f, 90}, {784.0f, 90}, {1175.0f, 200}},
 };

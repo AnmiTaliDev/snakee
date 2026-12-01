@@ -49,8 +49,10 @@ static void draw_selection_info(struct app *app)
         const int today = app_today();
         const struct game_setup setup = setup_daily(today);
 
-        SDL_snprintf(description, sizeof(description), "Today: %s map, %s", level_name(setup.rules.map),
-                     setup.rules.wraps ? "open edges" : "deadly edges");
+        SDL_snprintf(description, sizeof(description), "%s, %s%s%s%s", level_name(setup.rules.map),
+                     setup.rules.wraps ? "open edges" : "walls",
+                     setup.rules.portal_pairs > 0 ? ", portals" : "", setup.rules.mover_count > 0 ? ", patrols" : "",
+                     setup.rules.flee_every > 0 ? ", runners" : "");
         SDL_snprintf(best, sizeof(best), "Today's best: %d", daily_best(&app->profile.daily, today));
     } else {
         SDL_strlcpy(description, game_mode_description(settings->mode), sizeof(description));
@@ -117,13 +119,18 @@ static void draw_controls_help(const struct app *app)
     }
 
     for (int i = 0; i < (int)SDL_arraysize(lines); i++) {
-        ui_label(app, lines[i], CENTER_X, 54 + i * 16, 1, ALIGN_CENTER, theme->text);
+        ui_label(app, lines[i], CENTER_X, 70 + i * 28, 1, ALIGN_CENTER, theme->text);
     }
 }
 
-static void draw_help_screen(struct app *app)
+static void draw_help_row(const struct app *app, int row, const char *string)
 {
-    static const char *const bonus_descriptions[BONUS_COUNT] = {
+    ui_label(app, string, 140, 64 + row * 28, 1, ALIGN_LEFT, ui_theme(app)->text);
+}
+
+static void draw_bonus_help(struct app *app)
+{
+    static const char *const descriptions[BONUS_COUNT] = {
         "",
         "Gold: extra points",
         "Slow: slower snake",
@@ -131,17 +138,37 @@ static void draw_help_screen(struct app *app)
         "Cut: shorter snake",
         "Double: double points",
     };
-    const struct theme *theme = ui_theme(app);
-
-    ui_label(app, "HOW TO PLAY", CENTER_X, 14, 3, ALIGN_CENTER, theme->text);
-
-    draw_controls_help(app);
 
     for (int bonus = BONUS_GOLD; bonus < BONUS_COUNT; bonus++) {
-        const int y = 128 + (bonus - BONUS_GOLD) * 19;
+        const int row = bonus - BONUS_GOLD;
 
-        render_bonus_icon(app->renderer, theme, (enum bonus_kind)bonus, 120, y);
-        ui_label(app, bonus_descriptions[bonus], 140, y, 1, ALIGN_LEFT, theme->text);
+        render_bonus_icon(app->renderer, ui_theme(app), (enum bonus_kind)bonus, 120, 63 + row * 28);
+        draw_help_row(app, row, descriptions[bonus]);
+    }
+}
+
+static void draw_arena_help(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+
+    render_portal_icon(app->renderer, 0, 119, 62, app->time_ms);
+    draw_help_row(app, 0, "Portal: leads to its twin");
+    render_mover_icon(app->renderer, theme, 120, 91);
+    draw_help_row(app, 1, "Patrol: moving block, deadly");
+    render_runner_icon(app->renderer, theme, 120, 119);
+    draw_help_row(app, 2, "Runaway food: double points");
+}
+
+static void draw_help_screen(struct app *app)
+{
+    ui_label(app, "HOW TO PLAY", CENTER_X, 14, 3, ALIGN_CENTER, ui_theme(app)->text);
+
+    if (app->page == HELP_CONTROLS) {
+        draw_controls_help(app);
+    } else if (app->page == HELP_BONUSES) {
+        draw_bonus_help(app);
+    } else {
+        draw_arena_help(app);
     }
 
     ui_menu(app);

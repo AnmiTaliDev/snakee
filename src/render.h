@@ -17,3 +17,6 @@ void render_playfield(SDL_Renderer *renderer, const struct theme *theme, const s
                       struct playfield_view view);
 void render_bonus_icon(SDL_Renderer *renderer, const struct theme *theme, enum bonus_kind bonus, int x, int y);
 SDL_Color render_bonus_color(enum bonus_kind bonus);
+void render_portal_icon(SDL_Renderer *renderer, int pair, int x, int y, Uint64 time_ms);
+void render_mover_icon(SDL_Renderer *renderer, const struct theme *theme, int x, int y);
+void render_runner_icon(SDL_Renderer *renderer, const struct theme *theme, int x, int y);

@@ -13,7 +13,7 @@ static constexpr int STAT_LEFT_X = 110;
 static constexpr int STAT_RIGHT_X = 370;
 static constexpr int TABLE_Y = 46;
 static constexpr int RECORD_ROW_HEIGHT = 13;
-static constexpr int STAT_ROW_HEIGHT = 18;
+static constexpr int STAT_ROW_HEIGHT = 16;
 
 static void draw_record_row(struct app *app, int y, const char *name, enum game_mode mode, enum map_id map)
 {
@@ -96,10 +96,12 @@ static void draw_statistics(struct app *app)
     draw_stat(app, 1, "Time played", time);
     draw_number(app, 2, "Food eaten", stats->foods);
     draw_number(app, 3, "Bonuses taken", stats->bonuses);
-    draw_number(app, 4, "Total score", stats->total_score);
-    draw_number(app, 5, "Longest snake", stats->longest);
-    draw_number(app, 6, "Best combo", stats->best_combo);
-    draw_stat(app, 7, "Favorite mode", favorite < 0 ? "-" : game_mode_name((enum game_mode)favorite));
+    draw_number(app, 4, "Portals used", stats->portals);
+    draw_number(app, 5, "Runaway food caught", stats->runners);
+    draw_number(app, 6, "Total score", stats->total_score);
+    draw_number(app, 7, "Longest snake", stats->longest);
+    draw_number(app, 8, "Best combo", stats->best_combo);
+    draw_stat(app, 9, "Favorite mode", favorite < 0 ? "-" : game_mode_name((enum game_mode)favorite));
 }
 
 void ui_progress(struct app *app)

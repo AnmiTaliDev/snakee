@@ -65,6 +65,14 @@ static Uint64 *stats_field(struct stats *stats, const char *key)
         return &stats->bonuses;
     }
 
+    if (SDL_strcmp(key, "portals") == 0) {
+        return &stats->portals;
+    }
+
+    if (SDL_strcmp(key, "runners") == 0) {
+        return &stats->runners;
+    }
+
     if (SDL_strcmp(key, "total_score") == 0) {
         return &stats->total_score;
     }
@@ -181,6 +189,7 @@ static void write_stats(const struct stats *stats, SDL_IOStream *stream)
     } fields[] = {
         {"play_time_ms", stats->play_time_ms}, {"foods", stats->foods},     {"bonuses", stats->bonuses},
         {"total_score", stats->total_score},   {"longest", stats->longest}, {"best_combo", stats->best_combo},
+        {"portals", stats->portals},           {"runners", stats->runners},
     };
 
     for (int i = 0; i < (int)SDL_arraysize(fields); i++) {

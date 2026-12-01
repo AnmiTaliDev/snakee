@@ -14,6 +14,13 @@ enum progress_page {
     PAGE_COUNT,
 };
 
+enum help_page {
+    HELP_CONTROLS,
+    HELP_BONUSES,
+    HELP_ARENA,
+    HELP_COUNT,
+};
+
 enum screen {
     SCREEN_MENU,
     SCREEN_SETTINGS,
@@ -61,7 +68,7 @@ struct menu {
 
 struct menu_context {
     const struct settings *settings;
-    enum progress_page page;
+    int page;
 };
 
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context);

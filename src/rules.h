@@ -13,6 +13,7 @@ enum game_mode {
     MODE_MAZE,
     MODE_ZEN,
     MODE_SPRINT,
+    MODE_CHAOS,
     MODE_DAILY,
     MODE_COUNT,
 };
@@ -35,6 +36,9 @@ struct rules {
     bool combos;
     bool accelerates;
     int time_limit_ms;
+    int portal_pairs;
+    int mover_count;
+    int flee_every;
 };
 
 struct game_setup {

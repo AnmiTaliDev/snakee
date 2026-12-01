@@ -10,6 +10,8 @@ struct stats {
     Uint64 play_time_ms;
     Uint64 foods;
     Uint64 bonuses;
+    Uint64 portals;
+    Uint64 runners;
     Uint64 total_score;
     Uint64 longest;
     Uint64 best_combo;

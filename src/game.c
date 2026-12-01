@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "game.h"
 
+#include "hazards.h"
+
 bool cell_equals(struct cell first, struct cell second)
 {
     return first.x == second.x && first.y == second.y;
@@ -36,6 +38,19 @@ static int snake_index_at(const struct game *game, struct cell cell, int first, 
     return -1;
 }
 
+bool game_cell_open(const struct game *game, struct cell cell)
+{
+    if (cell.x < 0 || cell.x >= FIELD_COLUMNS || cell.y < 0 || cell.y >= FIELD_ROWS) {
+        return false;
+    }
+
+    const bool has_bonus = game->bonus != BONUS_NONE && cell_equals(cell, game->bonus_cell);
+
+    return !game->level.walls[cell.y][cell.x] && !cell_equals(cell, game->food) && !has_bonus
+           && !hazards_portal_at(game, cell) && !hazards_mover_at(game, cell)
+           && snake_index_at(game, cell, 0, game->length) < 0;
+}
+
 static bool pick_free_cell(struct game *game, struct cell *result)
 {
     struct cell free_cells[FIELD_CELLS];
@@ -44,11 +59,8 @@ static bool pick_free_cell(struct game *game, struct cell *result)
     for (int y = 0; y < FIELD_ROWS; y++) {
         for (int x = 0; x < FIELD_COLUMNS; x++) {
             const struct cell cell = {x, y};
-            const bool has_food = cell_equals(cell, game->food);
-            const bool has_bonus = game->bonus != BONUS_NONE && cell_equals(cell, game->bonus_cell);
 
-            if (!game->level.walls[y][x] && !has_food && !has_bonus
-                && snake_index_at(game, cell, 0, game->length) < 0) {
+            if (game_cell_open(game, cell)) {
                 free_cells[count++] = cell;
             }
         }
@@ -59,6 +71,22 @@ static bool pick_free_cell(struct game *game, struct cell *result)
     }
 
     *result = free_cells[SDL_rand_r(&game->random_state, count)];
+    return true;
+}
+
+static bool place_food(struct game *game)
+{
+    struct cell food;
+
+    game->food = (struct cell){-1, -1};
+
+    if (!pick_free_cell(game, &food)) {
+        return false;
+    }
+
+    game->food = food;
+    game->food_flees = game->rules.flee_every > 0 && (game->foods_eaten + 1) % game->rules.flee_every == 0;
+    game->flee_elapsed_ms = 0;
     return true;
 }
 
@@ -75,6 +103,7 @@ void game_start(struct game *game, const struct game_setup *setup)
 
     for (int i = 0; i < START_LENGTH; i++) {
         game->snake[i] = (struct cell){START_COLUMN - i, START_ROW};
+        game->moves[i] = DIRECTION_RIGHT;
     }
 
     game->previous_tail = game->snake[START_LENGTH - 1];
@@ -86,13 +115,8 @@ void game_start(struct game *game, const struct game_setup *setup)
     game->time_left_ms = game->rules.time_limit_ms;
 
     game->food = (struct cell){-1, -1};
-
-    struct cell food;
-
-    if (pick_free_cell(game, &food)) {
-        game->food = food;
-    }
-
+    hazards_place(game);
+    place_food(game);
     game->step_elapsed_ms = game_step_interval(game);
 }
 
@@ -148,7 +172,9 @@ static void move_snake(struct game *game, struct cell head, bool grow)
     }
 
     SDL_memmove(&game->snake[1], &game->snake[0], sizeof(game->snake[0]) * (size_t)(game->length - 1));
+    SDL_memmove(&game->moves[1], &game->moves[0], sizeof(game->moves[0]) * (size_t)(game->length - 1));
     game->snake[0] = head;
+    game->moves[0] = game->direction;
 }
 
 static void spawn_bonus(struct game *game)
@@ -169,6 +195,11 @@ static void spawn_bonus(struct game *game)
 static void eat_food(struct game *game)
 {
     int points = FOOD_POINTS;
+
+    if (game->food_flees) {
+        points *= 2;
+        game->runners_caught++;
+    }
 
     if (game->rules.combos) {
         game->combo = game->combo_left_ms > 0 ? SDL_min(game->combo + 1, COMBO_MAX) : 1;
@@ -191,12 +222,7 @@ static void eat_food(struct game *game)
         spawn_bonus(game);
     }
 
-    struct cell food;
-
-    if (pick_free_cell(game, &food)) {
-        game->food = food;
-    } else {
-        game->food = (struct cell){-1, -1};
+    if (!place_food(game)) {
         finish(game, GAME_WON, EVENT_WIN);
     }
 }
@@ -236,6 +262,11 @@ static void take_bonus(struct game *game)
         .kind = EVENT_BONUS_TAKE, .cell = game->snake[0], .bonus = bonus, .points = points});
 }
 
+static bool is_blocked(const struct game *game, struct cell cell)
+{
+    return game->level.walls[cell.y][cell.x] || hazards_mover_at(game, cell);
+}
+
 static void step(struct game *game)
 {
     if (game->turn_count > 0) {
@@ -257,9 +288,16 @@ static void step(struct game *game)
         head.y = (head.y + FIELD_ROWS) % FIELD_ROWS;
     }
 
+    struct cell exit_portal;
+    const bool teleports = hazards_portal_exit(game, head, &exit_portal);
+
+    if (teleports) {
+        head = (struct cell){exit_portal.x + offset.x, exit_portal.y + offset.y};
+    }
+
     const bool ghost = game->ghost_left_ms > 0;
 
-    if (!ghost && game->level.walls[head.y][head.x]) {
+    if (!ghost && is_blocked(game, head)) {
         finish(game, GAME_DIED, EVENT_DIE);
         return;
     }
@@ -274,6 +312,11 @@ static void step(struct game *game)
     }
 
     move_snake(game, head, eats);
+
+    if (teleports) {
+        game->portals_used++;
+        push_event(game, (struct game_event){.kind = EVENT_PORTAL, .cell = head});
+    }
     game->longest = SDL_max(game->longest, game->length);
 
     if (hit >= 0) {
@@ -308,7 +351,7 @@ static void update_timers(struct game *game, int elapsed_ms)
     if (had_ghost && game->ghost_left_ms == 0) {
         const struct cell head = game->snake[0];
 
-        if (game->level.walls[head.y][head.x] || snake_index_at(game, head, 1, game->length) >= 0) {
+        if (is_blocked(game, head) || snake_index_at(game, head, 1, game->length) >= 0) {
             game->ghost_left_ms = 1;
         }
     }
@@ -339,6 +382,7 @@ void game_update(struct game *game, int elapsed_ms)
 
     game->played_ms += elapsed_ms;
     update_timers(game, elapsed_ms);
+    hazards_update(game, elapsed_ms);
     game->step_elapsed_ms += elapsed_ms;
 
     while (game->status == GAME_RUNNING && game->step_elapsed_ms >= game_step_interval(game)) {

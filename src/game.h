@@ -20,6 +20,8 @@ constexpr int FOODS_PER_BONUS = 4;
 constexpr int CUT_LENGTH = 4;
 constexpr int MINIMUM_LENGTH = 3;
 constexpr int FOOD_POINTS = 10;
+constexpr int PORTAL_PAIRS_MAX = 2;
+constexpr int MOVERS_MAX = 6;
 constexpr int GOLD_POINTS = 50;
 
 enum direction {
@@ -51,6 +53,7 @@ enum game_event_kind {
     EVENT_BONUS_SPAWN,
     EVENT_BONUS_TAKE,
     EVENT_BITE,
+    EVENT_PORTAL,
     EVENT_DIE,
     EVENT_TIME_UP,
     EVENT_WIN,
@@ -69,6 +72,11 @@ struct game_event {
     int combo;
 };
 
+struct mover {
+    struct cell cell;
+    enum direction direction;
+};
+
 struct game {
     enum game_mode mode;
     enum game_speed speed;
@@ -77,13 +85,22 @@ struct game {
     struct level level;
 
     struct cell snake[FIELD_CELLS];
+    enum direction moves[FIELD_CELLS];
     int length;
     struct cell previous_tail;
     enum direction direction;
     enum direction turns[TURN_QUEUE_SIZE];
     int turn_count;
 
+    struct cell portals[PORTAL_PAIRS_MAX][2];
+    int portal_count;
+    struct mover movers[MOVERS_MAX];
+    int mover_count;
+    int mover_elapsed_ms;
+
     struct cell food;
+    bool food_flees;
+    int flee_elapsed_ms;
     enum bonus_kind bonus;
     struct cell bonus_cell;
     int bonus_left_ms;
@@ -98,6 +115,8 @@ struct game {
     int score;
     int foods_eaten;
     int bonuses_taken;
+    int portals_used;
+    int runners_caught;
     int best_combo;
     int longest;
     int played_ms;
@@ -117,4 +136,5 @@ float game_step_progress(const struct game *game);
 enum direction direction_opposite(enum direction direction);
 struct cell direction_offset(enum direction direction);
 bool cell_equals(struct cell first, struct cell second);
+bool game_cell_open(const struct game *game, struct cell cell);
 const char *bonus_name(enum bonus_kind bonus);

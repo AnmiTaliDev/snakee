@@ -41,7 +41,7 @@ struct app {
 
     enum screen screen;
     int selected;
-    enum progress_page page;
+    int page;
     bool quit_requested;
 
     struct game game;

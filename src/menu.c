@@ -76,9 +76,18 @@ static void build_settings(struct menu *menu, const struct settings *settings)
     layout(menu, 86, COMPACT_SPACING, ITEM_WIDTH);
 }
 
-static void build_progress(struct menu *menu, enum progress_page page)
+static void build_progress(struct menu *menu, int page)
 {
     static const char *const pages[PAGE_COUNT] = {"Records", "Statistics"};
+
+    add_option(menu, ITEM_PAGE, "Page", pages[page]);
+    add_button(menu, ITEM_BACK, "Back");
+    layout(menu, 226, SPACING, ITEM_WIDTH);
+}
+
+static void build_help(struct menu *menu, int page)
+{
+    static const char *const pages[HELP_COUNT] = {"Controls", "Bonuses", "Arena"};
 
     add_option(menu, ITEM_PAGE, "Page", pages[page]);
     add_button(menu, ITEM_BACK, "Back");
@@ -99,8 +108,7 @@ void menu_build(struct menu *menu, enum screen screen, struct menu_context conte
         build_settings(menu, settings);
         break;
     case SCREEN_HELP:
-        add_button(menu, ITEM_BACK, "Back");
-        layout(menu, 232, SPACING, NARROW_ITEM_WIDTH);
+        build_help(menu, context.page);
         break;
     case SCREEN_PAUSE:
         add_button(menu, ITEM_RESUME, "Resume");

@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 
 #include "game.h"
+#include "hazards.h"
 #include "level.h"
 #include "progress.h"
 #include "storage.h"
@@ -248,6 +249,57 @@ static void test_daily(void)
     CHECK(daily.days_played == 2);
 }
 
+static void test_portal(void)
+{
+    start(MODE_CLASSIC);
+    game.portal_count = 1;
+    game.portals[0][0] = (struct cell){START_COLUMN + 1, START_ROW};
+    game.portals[0][1] = (struct cell){20, 4};
+    first_step();
+    CHECK(cell_equals(game.snake[0], (struct cell){21, 4}));
+    CHECK(game.portals_used == 1);
+}
+
+static void test_movers(void)
+{
+    start(MODE_CLASSIC);
+    game.mover_count = 1;
+    game.movers[0] = (struct mover){{START_COLUMN + 1, START_ROW}, DIRECTION_DOWN};
+    first_step();
+    CHECK(game.status == GAME_DIED);
+
+    start(MODE_CLASSIC);
+    game.mover_count = 1;
+    game.movers[0] = (struct mover){{FIELD_COLUMNS - 1, 2}, DIRECTION_RIGHT};
+    hazards_update(&game, 10000);
+    CHECK(game.movers[0].direction == DIRECTION_LEFT);
+    CHECK(game.movers[0].cell.x == FIELD_COLUMNS - 1);
+    hazards_update(&game, 10000);
+    CHECK(game.movers[0].cell.x == FIELD_COLUMNS - 2);
+}
+
+static void test_runaway_food(void)
+{
+    start(MODE_CLASSIC);
+    game.food = (struct cell){START_COLUMN + 3, START_ROW};
+    game.food_flees = true;
+    hazards_update(&game, 10000);
+    CHECK(!cell_equals(game.food, (struct cell){START_COLUMN + 3, START_ROW}));
+}
+
+static void test_hazard_placement(void)
+{
+    for (int seed = 1; seed <= 300; seed++) {
+        const struct game_setup setup = setup_free(MODE_CHAOS, MAP_PILLARS, SPEED_NORMAL, (Uint64)seed);
+
+        game_start(&game, &setup);
+        CHECK(game.portal_count == 2);
+        CHECK(game.mover_count == 4);
+        CHECK(!hazards_portal_at(&game, game.food));
+        CHECK(!hazards_mover_at(&game, game.food));
+    }
+}
+
 static void test_storage(const char *path)
 {
     struct profile saved;
@@ -295,6 +347,10 @@ int main(void)
     test_sprint();
     test_stats();
     test_daily();
+    test_portal();
+    test_movers();
+    test_runaway_food();
+    test_hazard_placement();
     test_levels();
     test_long_runs();
     test_storage("test_profile.txt");

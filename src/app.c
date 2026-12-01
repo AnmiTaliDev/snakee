@@ -28,6 +28,7 @@ static void open_screen(struct app *app, enum screen screen)
 {
     app->screen = screen;
     app->selected = 0;
+    app->page = 0;
 }
 
 static bool game_in_progress(const struct app *app)
@@ -261,6 +262,9 @@ static void handle_event(struct app *app, const struct game_event *event)
     case EVENT_BONUS_TAKE:
         handle_bonus_take(app, event);
         break;
+    case EVENT_PORTAL:
+        play(app, SOUND_PORTAL, 0);
+        break;
     case EVENT_BITE:
         handle_impact(app, event, SOUND_BITE, RUMBLE_BITE, 180);
         break;
@@ -322,7 +326,7 @@ static void change_option(struct app *app, enum menu_action action, int delta)
         settings->mode = (enum game_mode)cycle(settings->mode, delta, MODE_FREE_COUNT);
         break;
     case ITEM_PAGE:
-        app->page = (enum progress_page)cycle(app->page, delta, PAGE_COUNT);
+        app->page = cycle(app->page, delta, app->screen == SCREEN_HELP ? HELP_COUNT : PAGE_COUNT);
         break;
     case ITEM_MAP:
         settings->map = (enum map_id)cycle(settings->map, delta, MAP_COUNT);

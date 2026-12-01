@@ -25,6 +25,32 @@ static const char *const FOOD_SPRITE[SPRITE_SIZE] = {
     "..##..##..",
 };
 
+static const char *const RUNNER_SPRITE[SPRITE_SIZE] = {
+    "..........",
+    ".##....##.",
+    "#++#..#++#",
+    ".########.",
+    ".#-####-#.",
+    ".########.",
+    "..##++##..",
+    "...####...",
+    "..-....-..",
+    ".-......-.",
+};
+
+static const char *const MOVER_SPRITE[SPRITE_SIZE] = {
+    "-...--...-",
+    ".-.####.-.",
+    "..######..",
+    ".##++++##.",
+    "-##+..+##-",
+    "-##+..+##-",
+    ".##++++##.",
+    "..######..",
+    ".-.####.-.",
+    "-...--...-",
+};
+
 static const char *const BONUS_SPRITES[BONUS_COUNT][SPRITE_SIZE] = {
     [BONUS_GOLD] = {
         "....##....",
@@ -122,17 +148,63 @@ void render_bonus_icon(SDL_Renderer *renderer, const struct theme *theme, enum b
     draw_sprite(renderer, BONUS_SPRITES[bonus], x, y, color, light, theme->outline);
 }
 
+static SDL_Point cell_position(SDL_Point origin, struct cell cell)
+{
+    return (SDL_Point){origin.x + cell.x * CELL_SIZE, origin.y + cell.y * CELL_SIZE};
+}
+
+void render_portal_icon(SDL_Renderer *renderer, int pair, int x, int y, Uint64 time_ms)
+{
+    static const SDL_Color colors[PORTAL_PAIRS_MAX] = {{60, 210, 235, 255}, {240, 130, 220, 255}};
+    const SDL_Color color = colors[pair];
+    const SDL_Color light = draw_mix(color, (SDL_Color){255, 255, 255, 255}, 0.6f);
+    const int phase = (int)(time_ms / 140 % 3);
+
+    for (int ring = 0; ring < 3; ring++) {
+        const int inset = ring * 2;
+
+        draw_frame(renderer, x + inset + 1, y + inset + 1, SPRITE_SIZE - inset * 2, SPRITE_SIZE - inset * 2, 1,
+                   ring == phase ? light : color);
+    }
+}
+
+void render_mover_icon(SDL_Renderer *renderer, const struct theme *theme, int x, int y)
+{
+    draw_sprite(renderer, MOVER_SPRITE, x, y, theme->wall_light, theme->wall, theme->accent);
+}
+
+void render_runner_icon(SDL_Renderer *renderer, const struct theme *theme, int x, int y)
+{
+    draw_sprite(renderer, RUNNER_SPRITE, x, y, theme->accent, theme->food_light, theme->outline);
+}
+
+static void draw_portals(SDL_Renderer *renderer, const struct game *game, struct playfield_view view)
+{
+    for (int pair = 0; pair < game->portal_count; pair++) {
+        for (int end = 0; end < 2; end++) {
+            const SDL_Point position = cell_position(view.origin, game->portals[pair][end]);
+
+            render_portal_icon(renderer, pair, position.x, position.y, view.time_ms);
+        }
+    }
+}
+
+static void draw_movers(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
+                        struct playfield_view view)
+{
+    for (int i = 0; i < game->mover_count; i++) {
+        const SDL_Point position = cell_position(view.origin, game->movers[i].cell);
+
+        render_mover_icon(renderer, theme, position.x + SPRITE_MARGIN, position.y + SPRITE_MARGIN);
+    }
+}
+
 void render_background(SDL_Renderer *renderer, const struct theme *theme)
 {
     const SDL_Color color = theme->background;
 
     SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
     SDL_RenderClear(renderer);
-}
-
-static SDL_Point cell_position(SDL_Point origin, struct cell cell)
-{
-    return (SDL_Point){origin.x + cell.x * CELL_SIZE, origin.y + cell.y * CELL_SIZE};
 }
 
 static void draw_tiles(SDL_Renderer *renderer, const struct theme *theme, const struct game *game, SDL_Point origin)
@@ -166,8 +238,12 @@ static void draw_items(SDL_Renderer *renderer, const struct theme *theme, const 
     if (game->food.x >= 0) {
         const SDL_Point position = cell_position(view.origin, game->food);
 
-        draw_sprite(renderer, FOOD_SPRITE, position.x + SPRITE_MARGIN, position.y + SPRITE_MARGIN + bob,
-                    theme->food, theme->food_light, theme->leaf);
+        if (game->food_flees) {
+            render_runner_icon(renderer, theme, position.x + SPRITE_MARGIN, position.y + SPRITE_MARGIN + bob);
+        } else {
+            draw_sprite(renderer, FOOD_SPRITE, position.x + SPRITE_MARGIN, position.y + SPRITE_MARGIN + bob,
+                        theme->food, theme->food_light, theme->leaf);
+        }
     }
 
     const bool hidden = game->bonus_left_ms < BLINK_THRESHOLD_MS && (view.time_ms / BLINK_PERIOD_MS) % 2 == 0;
@@ -182,24 +258,6 @@ static void draw_items(SDL_Renderer *renderer, const struct theme *theme, const 
     }
 }
 
-static int axis_step(int difference)
-{
-    if (difference > 1) {
-        return -1;
-    }
-
-    if (difference < -1) {
-        return 1;
-    }
-
-    return difference;
-}
-
-static struct cell step_between(struct cell from, struct cell to)
-{
-    return (struct cell){axis_step(to.x - from.x), axis_step(to.y - from.y)};
-}
-
 static void draw_bar(SDL_Renderer *renderer, SDL_Point first, SDL_Point second, int inset, SDL_Color color)
 {
     draw_rect(renderer, SDL_min(first.x, second.x) + inset, SDL_min(first.y, second.y) + inset,
@@ -207,10 +265,10 @@ static void draw_bar(SDL_Renderer *renderer, SDL_Point first, SDL_Point second, 
               SDL_abs(second.y - first.y) + CELL_SIZE - inset * 2, color);
 }
 
-static void draw_link(SDL_Renderer *renderer, SDL_Point origin, struct cell from, struct cell to, float start,
-                      float end, int inset, SDL_Color color)
+static void draw_link(SDL_Renderer *renderer, SDL_Point origin, struct cell from, struct cell to,
+                      enum direction move, float start, float end, int inset, SDL_Color color)
 {
-    const struct cell direction = step_between(from, to);
+    const struct cell direction = cell_equals(from, to) ? (struct cell){0, 0} : direction_offset(move);
     const SDL_Point source = cell_position(origin, from);
     const SDL_Point target = cell_position(origin, to);
     const int start_pixels = (int)SDL_roundf(start * CELL_SIZE);
@@ -232,19 +290,22 @@ static void draw_snake_layer(SDL_Renderer *renderer, const struct game *game, st
 {
     const int last = game->length - 1;
 
-    draw_link(renderer, view.origin, game->previous_tail, game->snake[last], view.progress, 1.0f, inset, color);
+    draw_link(renderer, view.origin, game->previous_tail, game->snake[last], game->moves[last], view.progress, 1.0f,
+              inset, color);
 
     for (int i = 1; i < last; i++) {
-        draw_link(renderer, view.origin, game->snake[i + 1], game->snake[i], 0.0f, 1.0f, inset, color);
+        draw_link(renderer, view.origin, game->snake[i + 1], game->snake[i], game->moves[i], 0.0f, 1.0f, inset,
+                  color);
     }
 
-    draw_link(renderer, view.origin, game->snake[1], game->snake[0], 0.0f, view.progress, inset, color);
+    draw_link(renderer, view.origin, game->snake[1], game->snake[0], game->moves[0], 0.0f, view.progress, inset,
+              color);
 }
 
 static void draw_eyes(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
                       struct playfield_view view)
 {
-    const struct cell direction = step_between(game->snake[1], game->snake[0]);
+    const struct cell direction = direction_offset(game->moves[0]);
     const SDL_Point target = cell_position(view.origin, game->snake[0]);
     const int behind = CELL_SIZE - (int)SDL_roundf(view.progress * CELL_SIZE);
     const int center_x = target.x - direction.x * behind + CELL_SIZE / 2 + direction.x * 2;
@@ -299,7 +360,9 @@ void render_playfield(SDL_Renderer *renderer, const struct theme *theme, const s
 
     draw_tiles(renderer, theme, game, view.origin);
     SDL_SetRenderClipRect(renderer, &clip);
+    draw_movers(renderer, theme, game, view);
     draw_items(renderer, theme, game, view);
     draw_snake(renderer, theme, game, view);
+    draw_portals(renderer, game, view);
     SDL_SetRenderClipRect(renderer, nullptr);
 }
