@@ -10,6 +10,7 @@ void profile_reset(struct profile *profile)
     SDL_zerop(profile);
     profile->settings = (struct settings){
         .volume = 6,
+        .music = 4,
         .smooth = true,
         .shake = true,
         .rumble = true,
@@ -38,6 +39,8 @@ static void apply_setting(struct settings *settings, const char *key, int value)
         settings->skin = value;
     } else if (SDL_strcmp(key, "volume") == 0 && in_range(value, VOLUME_MAX + 1)) {
         settings->volume = value;
+    } else if (SDL_strcmp(key, "music") == 0 && in_range(value, VOLUME_MAX + 1)) {
+        settings->music = value;
     } else if (SDL_strcmp(key, "smooth") == 0) {
         settings->smooth = value != 0;
     } else if (SDL_strcmp(key, "shake") == 0) {
@@ -239,6 +242,7 @@ static void write_profile(const struct profile *profile, SDL_IOStream *stream)
     SDL_IOprintf(stream, "theme %d\nskin %d\nvolume %d\n", settings->theme, settings->skin, settings->volume);
     SDL_IOprintf(stream, "smooth %d\nshake %d\nfullscreen %d\n", settings->smooth, settings->shake,
                  settings->fullscreen);
+    SDL_IOprintf(stream, "music %d\n", settings->music);
     SDL_IOprintf(stream, "rumble %d\ncountdown %d\n", settings->rumble, settings->countdown);
 
     for (int action = 0; action < KEY_ACTION_COUNT; action++) {

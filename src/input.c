@@ -113,7 +113,11 @@ void input_handle_event(struct app *app, SDL_Event *event)
         break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
     case SDL_EVENT_WINDOW_MINIMIZED:
+        music_set_active(&app->music, false);
         app_focus_lost(app);
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        app_focus_gained(app);
         break;
     default:
         gamepad_handle_event(app, event);

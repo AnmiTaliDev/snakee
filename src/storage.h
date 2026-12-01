@@ -13,6 +13,7 @@ struct settings {
     int theme;
     int skin;
     int volume;
+    int music;
     bool smooth;
     bool shake;
     bool rumble;

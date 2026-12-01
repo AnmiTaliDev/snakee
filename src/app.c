@@ -195,6 +195,7 @@ void app_init(struct app *app)
 {
     load_profile(app);
     audio_init(&app->audio);
+    music_init(&app->music);
     app->held_command = -1;
     app->effects.random_state = SDL_GetTicksNS();
     open_screen(app, SCREEN_MENU);
@@ -212,6 +213,7 @@ void app_quit(struct app *app)
 
     save(app);
     audio_quit(&app->audio);
+    music_quit(&app->music);
 }
 
 void app_toggle_fullscreen(struct app *app)
@@ -329,6 +331,7 @@ void app_update(struct app *app, int elapsed_ms)
 
     effects_update(&app->effects, elapsed_ms);
     toasts_update(&app->toasts, elapsed_ms);
+    music_update(&app->music, app->profile.settings.music, app->screen == SCREEN_PAUSE);
 
     if (app->screen == SCREEN_PLAYING && app->countdown_ms > 0) {
         app->countdown_ms = SDL_max(app->countdown_ms - elapsed_ms, 0);
@@ -406,6 +409,9 @@ static void change_option(struct app *app, enum menu_action action, int delta)
         break;
     case ITEM_VOLUME:
         settings->volume = SDL_clamp(settings->volume + delta, 0, VOLUME_MAX);
+        break;
+    case ITEM_MUSIC:
+        settings->music = SDL_clamp(settings->music + delta, 0, VOLUME_MAX);
         break;
     case ITEM_SMOOTH:
         settings->smooth = !settings->smooth;
@@ -700,4 +706,9 @@ void app_bind_key(struct app *app, SDL_Scancode key)
 void app_focus_lost(struct app *app)
 {
     pause_game(app);
+}
+
+void app_focus_gained(struct app *app)
+{
+    music_set_active(&app->music, true);
 }

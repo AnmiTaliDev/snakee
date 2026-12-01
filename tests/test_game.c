@@ -408,6 +408,7 @@ static void test_storage(const char *path)
     saved.goals.achievements = 5;
     saved.goals.missions_completed = 2;
     saved.settings.volume = 0;
+    saved.settings.music = 9;
     saved.settings.rumble = false;
     saved.settings.mode = MODE_MAZE;
     saved.settings.map = MAP_LANES;
@@ -429,6 +430,7 @@ static void test_storage(const char *path)
     CHECK(loaded.daily.best == 80 && loaded.daily.days_played == 3);
     CHECK(SDL_memcmp(&saved.stats, &loaded.stats, sizeof(saved.stats)) == 0);
     CHECK(loaded.settings.volume == 0);
+    CHECK(loaded.settings.music == 9);
     CHECK(!loaded.settings.rumble);
     CHECK(loaded.settings.map == MAP_LANES);
 

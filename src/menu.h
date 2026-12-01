@@ -53,6 +53,7 @@ enum menu_action {
     ITEM_THEME,
     ITEM_SKIN,
     ITEM_VOLUME,
+    ITEM_MUSIC,
     ITEM_SMOOTH,
     ITEM_SHAKE,
     ITEM_RUMBLE,

@@ -30,6 +30,7 @@ executable(
     'src/input.c',
     'src/main.c',
     'src/menu.c',
+    'src/music.c',
     'src/render.c',
     'src/text.c',
     'src/toast.c',

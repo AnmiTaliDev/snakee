@@ -66,11 +66,14 @@ static void build_main(struct menu *menu, const struct settings *settings)
 static void build_settings(struct menu *menu, const struct settings *settings)
 {
     char volume[MENU_VALUE_LENGTH];
+    char music[MENU_VALUE_LENGTH];
 
     SDL_snprintf(volume, sizeof(volume), "%d", settings->volume);
     add_option(menu, ITEM_THEME, "Theme", theme_get(settings->theme)->name);
     add_option(menu, ITEM_SKIN, "Snake skin", skin_name(settings->skin));
-    add_option(menu, ITEM_VOLUME, "Volume", volume);
+    SDL_snprintf(music, sizeof(music), "%d", settings->music);
+    add_option(menu, ITEM_VOLUME, "Sound volume", volume);
+    add_option(menu, ITEM_MUSIC, "Music volume", music);
     add_option(menu, ITEM_SMOOTH, "Smooth motion", toggle_name(settings->smooth));
     add_option(menu, ITEM_SHAKE, "Screen shake", toggle_name(settings->shake));
     add_option(menu, ITEM_RUMBLE, "Vibration", toggle_name(settings->rumble));
