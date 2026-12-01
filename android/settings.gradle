@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'snakee'
+include ':app'

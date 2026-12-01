@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-only
+plugins {
+    id 'com.android.application'
+}
+
+def requiredDirectory = { String name ->
+    def value = providers.gradleProperty(name).orNull
+
+    if (value == null || !new File(value, 'CMakeLists.txt').isFile()) {
+        throw new GradleException("Pass -P${name}=<source directory>")
+    }
+
+    return new File(value).absolutePath
+}
+
+def sdlDirectory = requiredDirectory('sdl3.dir')
+def sdlTtfDirectory = requiredDirectory('sdl3ttf.dir')
+def repositoryDirectory = rootProject.projectDir.parentFile
+def appVersion = (new File(repositoryDirectory, 'meson.build').text =~ /\n  version: '([0-9]+(?:\.[0-9]+)*)'/)[0][1]
+def licenseDirectory = layout.buildDirectory.dir('generated/licenses').get().asFile
+
+android {
+    namespace = 'dev.anmitali.snakee'
+    compileSdk = 36
+    ndkVersion = '28.2.13676358'
+
+    defaultConfig {
+        applicationId = 'dev.anmitali.snakee'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = appVersion
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        externalNativeBuild {
+            cmake {
+                arguments "-DSNAKEE_VERSION=${appVersion}",
+                          "-DSNAKEE_SDL3_SOURCE=${sdlDirectory}",
+                          "-DSNAKEE_SDL3_TTF_SOURCE=${sdlTtfDirectory}",
+                          '-DANDROID_STL=c++_static',
+                          '-DCMAKE_JOB_POOLS=limited=2',
+                          '-DCMAKE_JOB_POOL_COMPILE=limited',
+                          '-DCMAKE_JOB_POOL_LINK=limited'
+                targets 'SDL3-shared', 'main'
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = 'CMakeLists.txt'
+            version = '3.22.1'
+        }
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs += "${sdlDirectory}/android-project/app/src/main/java"
+            assets.srcDirs += licenseDirectory
+        }
+    }
+
+    lint {
+        abortOnError = false
+    }
+}
+
+def copyLicenses = tasks.register('copyLicenses', Copy) {
+    into new File(licenseDirectory, 'licenses')
+
+    from(new File(repositoryDirectory, 'LICENSE'))
+    from(new File(repositoryDirectory, 'assets/fonts/OFL.txt')) {
+        rename { 'Silkscreen-OFL.txt' }
+    }
+    from(new File(sdlDirectory, 'LICENSE.txt')) {
+        rename { 'SDL3.txt' }
+    }
+    from(new File(sdlTtfDirectory, 'LICENSE.txt')) {
+        rename { 'SDL3_ttf.txt' }
+    }
+    from(new File(sdlTtfDirectory, 'external/freetype/docs/FTL.TXT')) {
+        rename { 'FreeType-FTL.txt' }
+    }
+}
+
+tasks.named('preBuild') {
+    dependsOn copyLicenses
+}

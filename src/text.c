@@ -4,7 +4,11 @@
 #include <SDL3_ttf/SDL_ttf.h>
 
 static const unsigned char FONT_DATA[] = {
+#ifdef SNAKEE_GENERATED_FONT
+#include "font_data.inc"
+#else
 #embed "../assets/fonts/Silkscreen-Regular.ttf"
+#endif
 };
 
 static constexpr float FONT_SIZE = 8.0f;
