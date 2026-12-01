@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=snakee
+GenericName=Snake Game
+Comment=Pixel art snake game
+Exec=snakee
+Icon=dev.anmitali.snakee
+Terminal=false
+Categories=Game;ArcadeGame;
+Keywords=snake;arcade;pixel;
+StartupWMClass=dev.anmitali.snakee

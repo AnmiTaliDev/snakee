@@ -45,6 +45,21 @@ executable(
   install: true,
 )
 
+install_data(
+  'data/dev.anmitali.snakee.desktop',
+  install_dir: get_option('datadir') / 'applications',
+)
+install_data(
+  'data/dev.anmitali.snakee.svg',
+  install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps',
+)
+install_data(
+  'LICENSE',
+  'assets/fonts/OFL.txt',
+  rename: ['LICENSE', 'Silkscreen-OFL.txt'],
+  install_dir: get_option('datadir') / 'licenses' / 'snakee',
+)
+
 test_game = executable(
   'test_game',
   files('tests/test_game.c'),

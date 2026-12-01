@@ -20,7 +20,7 @@ SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_un
     struct app *app = &app_state;
 
     *appstate = app;
-    SDL_SetAppMetadata("snakee", SNAKEE_VERSION, nullptr);
+    SDL_SetAppMetadata("snakee", SNAKEE_VERSION, "dev.anmitali.snakee");
 
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("Failed to initialize SDL: %s", SDL_GetError());
