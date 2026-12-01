@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include <stdio.h>
+
+#include <SDL3/SDL.h>
+
+#include "game.h"
+#include "level.h"
+#include "storage.h"
+
+static int failures;
+
+#define CHECK(condition)                                                \
+    do {                                                                \
+        if (!(condition)) {                                             \
+            fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #condition); \
+            failures++;                                                 \
+        }                                                               \
+    } while (false)
+
+static struct game game;
+
+static void start(enum game_mode mode)
+{
+    game_start(&game, mode, MAP_PILLARS, SPEED_NORMAL, 1);
+    game.food = (struct cell){0, 0};
+}
+
+static void advance(int steps)
+{
+    for (int i = 0; i < steps; i++) {
+        game_update(&game, game_step_interval(&game) - game.step_elapsed_ms);
+    }
+}
+
+static void first_step(void)
+{
+    game_update(&game, 0);
+}
+
+static void place_loop(void)
+{
+    const struct cell body[] = {{5, 5}, {5, 6}, {6, 6}, {6, 5}};
+
+    SDL_memcpy(game.snake, body, sizeof(body));
+    game.length = 4;
+    game.direction = DIRECTION_UP;
+    game.turn_count = 0;
+    game_turn(&game, DIRECTION_RIGHT);
+}
+
+static void test_turn_queue(void)
+{
+    start(MODE_CLASSIC);
+    game_turn(&game, DIRECTION_LEFT);
+    CHECK(game.turn_count == 0);
+    game_turn(&game, DIRECTION_UP);
+    game_turn(&game, DIRECTION_DOWN);
+    game_turn(&game, DIRECTION_LEFT);
+    CHECK(game.turn_count == 2);
+    first_step();
+    CHECK(cell_equals(game.snake[0], (struct cell){START_COLUMN, START_ROW - 1}));
+    advance(1);
+    CHECK(cell_equals(game.snake[0], (struct cell){START_COLUMN - 1, START_ROW - 1}));
+}
+
+static void test_edges(void)
+{
+    start(MODE_CLASSIC);
+    first_step();
+    advance(FIELD_COLUMNS);
+    CHECK(game.status == GAME_DIED);
+    CHECK(game.snake[0].x == FIELD_COLUMNS - 1);
+
+    start(MODE_WRAP);
+    first_step();
+    advance(FIELD_COLUMNS - START_COLUMN - 1);
+    CHECK(game.status == GAME_RUNNING);
+    CHECK(game.snake[0].x == 0);
+}
+
+static void test_eating_and_combo(void)
+{
+    start(MODE_CLASSIC);
+    game.food = (struct cell){START_COLUMN + 1, START_ROW};
+    first_step();
+    CHECK(game.length == START_LENGTH + 1);
+    CHECK(game.score == FOOD_POINTS);
+    game.food = (struct cell){START_COLUMN + 2, START_ROW};
+    advance(1);
+    CHECK(game.combo == 2);
+    CHECK(game.score == FOOD_POINTS * 3);
+}
+
+static void test_self_collision(void)
+{
+    start(MODE_CLASSIC);
+    place_loop();
+    first_step();
+    CHECK(game.status == GAME_RUNNING);
+
+    start(MODE_CLASSIC);
+    game.length = 5;
+    game.direction = DIRECTION_LEFT;
+    game.turn_count = 0;
+    game_turn(&game, DIRECTION_DOWN);
+    game.snake[0] = (struct cell){6, 5};
+    game.snake[1] = (struct cell){7, 5};
+    game.snake[2] = (struct cell){7, 6};
+    game.snake[3] = (struct cell){6, 6};
+    game.snake[4] = (struct cell){5, 6};
+    first_step();
+    CHECK(game.status == GAME_DIED);
+}
+
+static void test_zen_bite(void)
+{
+    start(MODE_ZEN);
+    game.snake[0] = (struct cell){6, 5};
+    game.snake[1] = (struct cell){7, 5};
+    game.snake[2] = (struct cell){7, 6};
+    game.snake[3] = (struct cell){6, 6};
+    game.snake[4] = (struct cell){5, 6};
+    game.length = 5;
+    game.direction = DIRECTION_LEFT;
+    game_turn(&game, DIRECTION_DOWN);
+    first_step();
+    CHECK(game.status == GAME_RUNNING);
+    CHECK(game.length == 4);
+}
+
+static void test_ghost(void)
+{
+    start(MODE_CLASSIC);
+    game.ghost_left_ms = 100000;
+    first_step();
+    advance(FIELD_COLUMNS);
+    CHECK(game.status == GAME_RUNNING);
+
+    start(MODE_MAZE);
+    game.snake[0] = (struct cell){5, 4};
+    game.ghost_left_ms = 1;
+    game.step_elapsed_ms = 0;
+    game_update(&game, 10);
+    CHECK(game.ghost_left_ms == 1);
+}
+
+static void test_cut_bonus(void)
+{
+    start(MODE_WRAP);
+    game.bonus = BONUS_CUT;
+    game.bonus_left_ms = 1000;
+    game.bonus_cell = (struct cell){START_COLUMN + 1, START_ROW};
+    first_step();
+    CHECK(game.length == MINIMUM_LENGTH);
+    CHECK(game.bonus == BONUS_NONE);
+}
+
+static void test_sprint(void)
+{
+    start(MODE_SPRINT);
+    game_update(&game, SPRINT_DURATION_MS);
+    CHECK(game.status == GAME_TIME_UP);
+}
+
+static void test_levels(void)
+{
+    struct level level;
+    Uint64 random_state = 1;
+
+    for (int map = 0; map < MAP_RANDOM; map++) {
+        level_build(&level, (enum map_id)map, &random_state);
+        CHECK(level_is_playable(&level));
+
+        for (int x = START_COLUMN - START_LENGTH + 1; x <= START_COLUMN + 8; x++) {
+            CHECK(!level.walls[START_ROW][x]);
+        }
+    }
+
+    for (int i = 0; i < 500; i++) {
+        level_build(&level, MAP_RANDOM, &random_state);
+        CHECK(level_is_playable(&level));
+
+        for (int x = START_COLUMN - START_LENGTH + 1; x <= START_COLUMN + 8; x++) {
+            CHECK(!level.walls[START_ROW][x]);
+        }
+    }
+}
+
+static void test_long_runs(void)
+{
+    Uint64 random_state = 7;
+
+    for (int run = 0; run < 300; run++) {
+        game_start(&game, (enum game_mode)(run % MODE_COUNT), (enum map_id)(run % MAP_COUNT), SPEED_FAST,
+                   (Uint64)run + 1);
+
+        for (int tick = 0; tick < 3000 && game.status == GAME_RUNNING; tick++) {
+            game_turn(&game, (enum direction)SDL_rand_r(&random_state, 4));
+            game_update(&game, 40);
+            game.event_count = 0;
+            CHECK(game.length >= MINIMUM_LENGTH && game.length <= FIELD_CELLS);
+            CHECK(game.snake[0].x >= 0 && game.snake[0].x < FIELD_COLUMNS);
+            CHECK(game.snake[0].y >= 0 && game.snake[0].y < FIELD_ROWS);
+        }
+    }
+}
+
+static void test_storage(const char *path)
+{
+    struct profile saved;
+    struct profile loaded;
+
+    profile_reset(&saved);
+    saved.settings.theme = 2;
+    saved.settings.volume = 0;
+    saved.settings.mode = MODE_MAZE;
+    saved.settings.map = MAP_LANES;
+    *profile_record(&saved, MODE_MAZE, MAP_LANES, SPEED_FAST) = 420;
+    CHECK(profile_save(&saved, path));
+    CHECK(profile_save(&saved, path));
+    profile_load(&loaded, path);
+    CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
+    CHECK(loaded.settings.theme == 2);
+    CHECK(loaded.settings.volume == 0);
+    CHECK(loaded.settings.map == MAP_LANES);
+
+    const char *broken = "theme 99\nvolume -1\nrecord 9 9 9 9\nnonsense\n";
+
+    CHECK(SDL_SaveFile(path, broken, SDL_strlen(broken)));
+    profile_load(&loaded, path);
+    CHECK(loaded.settings.theme == 0);
+    CHECK(loaded.settings.volume == 6);
+    SDL_RemovePath(path);
+}
+
+int main(void)
+{
+    test_turn_queue();
+    test_edges();
+    test_eating_and_combo();
+    test_self_collision();
+    test_zen_bite();
+    test_ghost();
+    test_cut_bonus();
+    test_sprint();
+    test_levels();
+    test_long_runs();
+    test_storage("test_profile.txt");
+
+    return failures == 0 ? 0 : 1;
+}
