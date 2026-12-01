@@ -10,6 +10,7 @@ struct settings {
     int volume;
     bool smooth;
     bool shake;
+    bool rumble;
     bool fullscreen;
     enum game_mode mode;
     enum map_id map;

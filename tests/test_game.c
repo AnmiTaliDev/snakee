@@ -213,6 +213,7 @@ static void test_storage(const char *path)
     profile_reset(&saved);
     saved.settings.theme = 2;
     saved.settings.volume = 0;
+    saved.settings.rumble = false;
     saved.settings.mode = MODE_MAZE;
     saved.settings.map = MAP_LANES;
     *profile_record(&saved, MODE_MAZE, MAP_LANES, SPEED_FAST) = 420;
@@ -222,6 +223,7 @@ static void test_storage(const char *path)
     CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
     CHECK(loaded.settings.theme == 2);
     CHECK(loaded.settings.volume == 0);
+    CHECK(!loaded.settings.rumble);
     CHECK(loaded.settings.map == MAP_LANES);
 
     const char *broken = "theme 99\nvolume -1\nrecord 9 9 9 9\nnonsense\n";

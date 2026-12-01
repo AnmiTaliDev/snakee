@@ -12,6 +12,7 @@ void profile_reset(struct profile *profile)
         .volume = 6,
         .smooth = true,
         .shake = true,
+        .rumble = true,
         .mode = MODE_WRAP,
         .speed = SPEED_NORMAL,
     };
@@ -37,6 +38,8 @@ static void apply_setting(struct settings *settings, const char *key, int value)
         settings->smooth = value != 0;
     } else if (SDL_strcmp(key, "shake") == 0) {
         settings->shake = value != 0;
+    } else if (SDL_strcmp(key, "rumble") == 0) {
+        settings->rumble = value != 0;
     } else if (SDL_strcmp(key, "fullscreen") == 0) {
         settings->fullscreen = value != 0;
     } else if (SDL_strcmp(key, "mode") == 0 && in_range(value, MODE_COUNT)) {
@@ -91,6 +94,7 @@ static void write_profile(const struct profile *profile, SDL_IOStream *stream)
     SDL_IOprintf(stream, "theme %d\nvolume %d\n", settings->theme, settings->volume);
     SDL_IOprintf(stream, "smooth %d\nshake %d\nfullscreen %d\n", settings->smooth, settings->shake,
                  settings->fullscreen);
+    SDL_IOprintf(stream, "rumble %d\n", settings->rumble);
     SDL_IOprintf(stream, "mode %d\nmap %d\nspeed %d\n", (int)settings->mode, (int)settings->map,
                  (int)settings->speed);
 
