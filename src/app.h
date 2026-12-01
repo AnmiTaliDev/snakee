@@ -36,12 +36,14 @@ struct app {
 
     enum screen screen;
     int selected;
+    enum progress_page page;
     bool quit_requested;
 
     struct game game;
     bool waiting_for_input;
     int over_elapsed_ms;
     int record_at_start;
+    bool run_recorded;
     Uint64 time_ms;
 };
 
@@ -53,3 +55,4 @@ void app_pointer_move(struct app *app, int x, int y);
 void app_pointer_click(struct app *app, int x, int y);
 void app_focus_lost(struct app *app);
 void app_toggle_fullscreen(struct app *app);
+void app_build_menu(const struct app *app, struct menu *menu);

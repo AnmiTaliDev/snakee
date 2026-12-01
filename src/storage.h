@@ -2,6 +2,7 @@
 #pragma once
 
 #include "game.h"
+#include "progress.h"
 
 constexpr int VOLUME_MAX = 10;
 
@@ -20,6 +21,7 @@ struct settings {
 struct profile {
     struct settings settings;
     int records[MODE_COUNT][MAP_COUNT][SPEED_COUNT];
+    struct stats stats;
 };
 
 void profile_reset(struct profile *profile);

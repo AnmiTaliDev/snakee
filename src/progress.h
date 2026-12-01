@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <SDL3/SDL_stdinc.h>
+
+#include "game.h"
+
+struct stats {
+    Uint64 runs[MODE_COUNT];
+    Uint64 play_time_ms;
+    Uint64 foods;
+    Uint64 bonuses;
+    Uint64 total_score;
+    Uint64 longest;
+    Uint64 best_combo;
+};
+
+void stats_add_run(struct stats *stats, const struct game *game);
+Uint64 stats_total_runs(const struct stats *stats);
+int stats_favorite_mode(const struct stats *stats);

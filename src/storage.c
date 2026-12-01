@@ -51,6 +51,58 @@ static void apply_setting(struct settings *settings, const char *key, int value)
     }
 }
 
+static Uint64 *stats_field(struct stats *stats, const char *key)
+{
+    if (SDL_strcmp(key, "play_time_ms") == 0) {
+        return &stats->play_time_ms;
+    }
+
+    if (SDL_strcmp(key, "foods") == 0) {
+        return &stats->foods;
+    }
+
+    if (SDL_strcmp(key, "bonuses") == 0) {
+        return &stats->bonuses;
+    }
+
+    if (SDL_strcmp(key, "total_score") == 0) {
+        return &stats->total_score;
+    }
+
+    if (SDL_strcmp(key, "longest") == 0) {
+        return &stats->longest;
+    }
+
+    return SDL_strcmp(key, "best_combo") == 0 ? &stats->best_combo : nullptr;
+}
+
+static bool apply_stat(struct stats *stats, const char *line)
+{
+    int mode = 0;
+    unsigned long long value = 0;
+    char key[16];
+
+    if (SDL_sscanf(line, "runs %d %llu", &mode, &value) == 2) {
+        if (in_range(mode, MODE_COUNT)) {
+            stats->runs[mode] = value;
+        }
+
+        return true;
+    }
+
+    if (SDL_sscanf(line, "stat %15s %llu", key, &value) == 2) {
+        Uint64 *field = stats_field(stats, key);
+
+        if (field != nullptr) {
+            *field = value;
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
 static void apply_line(struct profile *profile, const char *line)
 {
     int mode = 0;
@@ -58,6 +110,10 @@ static void apply_line(struct profile *profile, const char *line)
     int speed = 0;
     int value = 0;
     char key[16];
+
+    if (apply_stat(&profile->stats, line)) {
+        return;
+    }
 
     if (SDL_sscanf(line, "record %d %d %d %d", &mode, &map, &speed, &value) == 4) {
         if (in_range(mode, MODE_COUNT) && in_range(map, MAP_COUNT) && in_range(speed, SPEED_COUNT) && value > 0) {
@@ -110,6 +166,25 @@ static void write_profile(const struct profile *profile, SDL_IOStream *stream)
     }
 }
 
+static void write_stats(const struct stats *stats, SDL_IOStream *stream)
+{
+    const struct {
+        const char *key;
+        Uint64 value;
+    } fields[] = {
+        {"play_time_ms", stats->play_time_ms}, {"foods", stats->foods},     {"bonuses", stats->bonuses},
+        {"total_score", stats->total_score},   {"longest", stats->longest}, {"best_combo", stats->best_combo},
+    };
+
+    for (int i = 0; i < (int)SDL_arraysize(fields); i++) {
+        SDL_IOprintf(stream, "stat %s %" SDL_PRIu64 "\n", fields[i].key, fields[i].value);
+    }
+
+    for (int mode = 0; mode < MODE_COUNT; mode++) {
+        SDL_IOprintf(stream, "runs %d %" SDL_PRIu64 "\n", mode, stats->runs[mode]);
+    }
+}
+
 bool profile_save(const struct profile *profile, const char *path)
 {
     char temporary_path[4096];
@@ -123,6 +198,7 @@ bool profile_save(const struct profile *profile, const char *path)
     }
 
     write_profile(profile, stream);
+    write_stats(&profile->stats, stream);
 
     const bool written = SDL_GetIOStatus(stream) != SDL_IO_STATUS_ERROR;
 

@@ -45,6 +45,21 @@ static void submit_score(struct app *app)
     }
 }
 
+static void end_run(struct app *app)
+{
+    submit_score(app);
+
+    if (!app->run_recorded && app->game.played_ms > 0) {
+        stats_add_run(&app->profile.stats, &app->game);
+        app->run_recorded = true;
+    }
+}
+
+void app_build_menu(const struct app *app, struct menu *menu)
+{
+    menu_build(menu, app->screen, (struct menu_context){.settings = &app->profile.settings, .page = app->page});
+}
+
 static void start_game(struct app *app)
 {
     const struct settings *settings = &app->profile.settings;
@@ -54,19 +69,20 @@ static void start_game(struct app *app)
     app->record_at_start = *profile_record(&app->profile, settings->mode, settings->map, settings->speed);
     app->waiting_for_input = true;
     app->over_elapsed_ms = 0;
+    app->run_recorded = false;
     open_screen(app, SCREEN_PLAYING);
     save(app);
 }
 
 static void restart_game(struct app *app)
 {
-    submit_score(app);
+    end_run(app);
     start_game(app);
 }
 
 static void leave_game(struct app *app)
 {
-    submit_score(app);
+    end_run(app);
     save(app);
     effects_reset(&app->effects);
     open_screen(app, SCREEN_MENU);
@@ -122,7 +138,7 @@ void app_init(struct app *app)
 void app_quit(struct app *app)
 {
     if (game_in_progress(app)) {
-        submit_score(app);
+        end_run(app);
     }
 
     save(app);
@@ -190,7 +206,7 @@ static void handle_impact(struct app *app, const struct game_event *event, enum 
 
 static void finish_game(struct app *app)
 {
-    submit_score(app);
+    end_run(app);
     save(app);
 }
 
@@ -266,6 +282,9 @@ static void change_option(struct app *app, enum menu_action action, int delta)
     case ITEM_MODE:
         settings->mode = (enum game_mode)cycle(settings->mode, delta, MODE_COUNT);
         break;
+    case ITEM_PAGE:
+        app->page = (enum progress_page)cycle(app->page, delta, PAGE_COUNT);
+        break;
     case ITEM_MAP:
         settings->map = (enum map_id)cycle(settings->map, delta, MAP_COUNT);
         break;
@@ -306,6 +325,7 @@ static void go_back(struct app *app)
         break;
     case SCREEN_SETTINGS:
     case SCREEN_HELP:
+    case SCREEN_PROGRESS:
         save(app);
         open_screen(app, SCREEN_MENU);
         break;
@@ -328,6 +348,9 @@ static void activate(struct app *app, enum menu_action action)
     switch (action) {
     case ITEM_PLAY:
         start_game(app);
+        break;
+    case ITEM_PROGRESS:
+        open_screen(app, SCREEN_PROGRESS);
         break;
     case ITEM_HELP:
         open_screen(app, SCREEN_HELP);
@@ -396,7 +419,7 @@ static void menu_command(struct app *app, enum command command)
 {
     struct menu menu;
 
-    menu_build(&menu, app->screen, &app->profile.settings);
+    app_build_menu(app, &menu);
 
     const struct menu_item *item = &menu.items[app->selected];
 
@@ -469,7 +492,7 @@ void app_pointer_move(struct app *app, int x, int y)
 {
     struct menu menu;
 
-    menu_build(&menu, app->screen, &app->profile.settings);
+    app_build_menu(app, &menu);
 
     const int index = item_at(&menu, x, y);
 
@@ -486,7 +509,7 @@ void app_pointer_click(struct app *app, int x, int y)
 
     struct menu menu;
 
-    menu_build(&menu, app->screen, &app->profile.settings);
+    app_build_menu(app, &menu);
 
     const int index = item_at(&menu, x, y);
 

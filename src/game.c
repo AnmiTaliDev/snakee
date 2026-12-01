@@ -75,6 +75,7 @@ void game_start(struct game *game, enum game_mode mode, enum map_id map, enum ga
     game->random_state = seed;
     game->direction = DIRECTION_RIGHT;
     game->length = START_LENGTH;
+    game->longest = START_LENGTH;
 
     for (int i = 0; i < START_LENGTH; i++) {
         game->snake[i] = (struct cell){START_COLUMN - i, START_ROW};
@@ -179,6 +180,7 @@ static void eat_food(struct game *game)
         game->combo = game->combo_left_ms > 0 ? SDL_min(game->combo + 1, COMBO_MAX) : 1;
         game->combo_left_ms = COMBO_WINDOW_MS;
         points *= game->combo;
+        game->best_combo = SDL_max(game->best_combo, game->combo);
     }
 
     if (game->double_left_ms > 0) {
@@ -211,6 +213,7 @@ static void take_bonus(struct game *game)
     int points = 0;
 
     game->bonus = BONUS_NONE;
+    game->bonuses_taken++;
 
     switch (bonus) {
     case BONUS_GOLD:
@@ -277,6 +280,7 @@ static void step(struct game *game)
     }
 
     move_snake(game, head, eats);
+    game->longest = SDL_max(game->longest, game->length);
 
     if (hit >= 0) {
         game->length = hit + 1;
@@ -339,6 +343,7 @@ void game_update(struct game *game, int elapsed_ms)
         }
     }
 
+    game->played_ms += elapsed_ms;
     update_timers(game, elapsed_ms);
     game->step_elapsed_ms += elapsed_ms;
 

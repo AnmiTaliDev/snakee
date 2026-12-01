@@ -5,8 +5,14 @@
 
 #include "storage.h"
 
-constexpr int MENU_CAPACITY = 8;
+constexpr int MENU_CAPACITY = 12;
 constexpr int MENU_VALUE_LENGTH = 16;
+
+enum progress_page {
+    PAGE_RECORDS,
+    PAGE_STATISTICS,
+    PAGE_COUNT,
+};
 
 enum screen {
     SCREEN_MENU,
@@ -15,6 +21,7 @@ enum screen {
     SCREEN_PLAYING,
     SCREEN_PAUSE,
     SCREEN_OVER,
+    SCREEN_PROGRESS,
 };
 
 enum menu_action {
@@ -22,6 +29,8 @@ enum menu_action {
     ITEM_MODE,
     ITEM_MAP,
     ITEM_SPEED,
+    ITEM_PROGRESS,
+    ITEM_PAGE,
     ITEM_HELP,
     ITEM_SETTINGS,
     ITEM_QUIT,
@@ -49,5 +58,10 @@ struct menu {
     int count;
 };
 
-void menu_build(struct menu *menu, enum screen screen, const struct settings *settings);
+struct menu_context {
+    const struct settings *settings;
+    enum progress_page page;
+};
+
+void menu_build(struct menu *menu, enum screen screen, struct menu_context context);
 bool menu_item_is_option(const struct menu_item *item);

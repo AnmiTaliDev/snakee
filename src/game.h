@@ -112,6 +112,10 @@ struct game {
 
     int score;
     int foods_eaten;
+    int bonuses_taken;
+    int best_combo;
+    int longest;
+    int played_ms;
     int step_elapsed_ms;
     int time_left_ms;
     Uint64 random_state;

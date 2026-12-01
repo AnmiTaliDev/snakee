@@ -5,6 +5,7 @@
 
 #include "game.h"
 #include "level.h"
+#include "progress.h"
 #include "storage.h"
 
 static int failures;
@@ -205,6 +206,22 @@ static void test_long_runs(void)
     }
 }
 
+static void test_stats(void)
+{
+    struct stats stats = {};
+
+    start(MODE_CLASSIC);
+    game.food = (struct cell){START_COLUMN + 1, START_ROW};
+    first_step();
+    game_update(&game, 1000000);
+    stats_add_run(&stats, &game);
+    CHECK(stats.runs[MODE_CLASSIC] == 1);
+    CHECK(stats.foods >= 1);
+    CHECK(stats.longest >= START_LENGTH + 1);
+    CHECK(stats_total_runs(&stats) == 1);
+    CHECK(stats_favorite_mode(&stats) == MODE_CLASSIC);
+}
+
 static void test_storage(const char *path)
 {
     struct profile saved;
@@ -217,11 +234,14 @@ static void test_storage(const char *path)
     saved.settings.mode = MODE_MAZE;
     saved.settings.map = MAP_LANES;
     *profile_record(&saved, MODE_MAZE, MAP_LANES, SPEED_FAST) = 420;
+    saved.stats.play_time_ms = 5000000000ULL;
+    saved.stats.runs[MODE_SPRINT] = 7;
     CHECK(profile_save(&saved, path));
     CHECK(profile_save(&saved, path));
     profile_load(&loaded, path);
     CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
     CHECK(loaded.settings.theme == 2);
+    CHECK(SDL_memcmp(&saved.stats, &loaded.stats, sizeof(saved.stats)) == 0);
     CHECK(loaded.settings.volume == 0);
     CHECK(!loaded.settings.rumble);
     CHECK(loaded.settings.map == MAP_LANES);
@@ -245,6 +265,7 @@ int main(void)
     test_ghost();
     test_cut_bonus();
     test_sprint();
+    test_stats();
     test_levels();
     test_long_runs();
     test_storage("test_profile.txt");
