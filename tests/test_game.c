@@ -22,7 +22,9 @@ static struct game game;
 
 static void start(enum game_mode mode)
 {
-    game_start(&game, mode, MAP_PILLARS, SPEED_NORMAL, 1);
+    const struct game_setup setup = setup_free(mode, MAP_PILLARS, SPEED_NORMAL, 1);
+
+    game_start(&game, &setup);
     game.food = (struct cell){0, 0};
 }
 
@@ -192,8 +194,12 @@ static void test_long_runs(void)
     Uint64 random_state = 7;
 
     for (int run = 0; run < 300; run++) {
-        game_start(&game, (enum game_mode)(run % MODE_COUNT), (enum map_id)(run % MAP_COUNT), SPEED_FAST,
-                   (Uint64)run + 1);
+        const struct game_setup setup = run % 2 == 0
+                                            ? setup_free((enum game_mode)(run / 2 % MODE_FREE_COUNT),
+                                                         (enum map_id)(run % MAP_COUNT), SPEED_FAST, (Uint64)run + 1)
+                                            : setup_daily(20260101 + run);
+
+        game_start(&game, &setup);
 
         for (int tick = 0; tick < 3000 && game.status == GAME_RUNNING; tick++) {
             game_turn(&game, (enum direction)SDL_rand_r(&random_state, 4));
@@ -222,6 +228,26 @@ static void test_stats(void)
     CHECK(stats_favorite_mode(&stats) == MODE_CLASSIC);
 }
 
+static void test_daily(void)
+{
+    static struct game other;
+    const struct game_setup setup = setup_daily(20261201);
+    struct daily daily = {};
+
+    game_start(&game, &setup);
+    game_start(&other, &setup);
+    CHECK(SDL_memcmp(&game.level, &other.level, sizeof(game.level)) == 0);
+    CHECK(cell_equals(game.food, other.food));
+
+    daily_submit(&daily, 20261201, 50);
+    daily_submit(&daily, 20261201, 30);
+    CHECK(daily_best(&daily, 20261201) == 50);
+    CHECK(daily.days_played == 1);
+    daily_submit(&daily, 20261202, 10);
+    CHECK(daily_best(&daily, 20261202) == 10);
+    CHECK(daily.days_played == 2);
+}
+
 static void test_storage(const char *path)
 {
     struct profile saved;
@@ -236,11 +262,13 @@ static void test_storage(const char *path)
     *profile_record(&saved, MODE_MAZE, MAP_LANES, SPEED_FAST) = 420;
     saved.stats.play_time_ms = 5000000000ULL;
     saved.stats.runs[MODE_SPRINT] = 7;
+    saved.daily = (struct daily){20261201, 80, 3};
     CHECK(profile_save(&saved, path));
     CHECK(profile_save(&saved, path));
     profile_load(&loaded, path);
     CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
     CHECK(loaded.settings.theme == 2);
+    CHECK(loaded.daily.best == 80 && loaded.daily.days_played == 3);
     CHECK(SDL_memcmp(&saved.stats, &loaded.stats, sizeof(saved.stats)) == 0);
     CHECK(loaded.settings.volume == 0);
     CHECK(!loaded.settings.rumble);
@@ -266,6 +294,7 @@ int main(void)
     test_cut_bonus();
     test_sprint();
     test_stats();
+    test_daily();
     test_levels();
     test_long_runs();
     test_storage("test_profile.txt");

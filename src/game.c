@@ -18,11 +18,6 @@ struct cell direction_offset(enum direction direction)
     return offsets[direction];
 }
 
-bool game_has_bonuses(enum game_mode mode)
-{
-    return mode == MODE_WRAP || mode == MODE_MAZE || mode == MODE_SPRINT;
-}
-
 static void push_event(struct game *game, struct game_event event)
 {
     if (game->event_count < GAME_EVENT_CAPACITY) {
@@ -67,12 +62,13 @@ static bool pick_free_cell(struct game *game, struct cell *result)
     return true;
 }
 
-void game_start(struct game *game, enum game_mode mode, enum map_id map, enum game_speed speed, Uint64 seed)
+void game_start(struct game *game, const struct game_setup *setup)
 {
     SDL_zerop(game);
-    game->mode = mode;
-    game->speed = speed;
-    game->random_state = seed;
+    game->mode = setup->mode;
+    game->speed = setup->speed;
+    game->rules = setup->rules;
+    game->random_state = setup->seed;
     game->direction = DIRECTION_RIGHT;
     game->length = START_LENGTH;
     game->longest = START_LENGTH;
@@ -83,13 +79,11 @@ void game_start(struct game *game, enum game_mode mode, enum map_id map, enum ga
 
     game->previous_tail = game->snake[START_LENGTH - 1];
 
-    if (mode == MODE_MAZE) {
-        level_build(&game->level, map, &game->random_state);
+    if (game->rules.has_map) {
+        level_build(&game->level, game->rules.map, &game->random_state);
     }
 
-    if (mode == MODE_SPRINT) {
-        game->time_left_ms = SPRINT_DURATION_MS;
-    }
+    game->time_left_ms = game->rules.time_limit_ms;
 
     game->food = (struct cell){-1, -1};
 
@@ -117,7 +111,7 @@ int game_step_interval(const struct game *game)
     const int base = base_intervals[game->speed];
     int interval = base;
 
-    if (game->mode != MODE_ZEN) {
+    if (game->rules.accelerates) {
         interval -= SDL_min(game->foods_eaten, base * 2 / 5);
     }
 
@@ -141,7 +135,7 @@ static void finish(struct game *game, enum game_status status, enum game_event_k
 
 static bool wraps_edges(const struct game *game)
 {
-    return game->mode == MODE_WRAP || game->mode == MODE_ZEN || game->mode == MODE_SPRINT || game->ghost_left_ms > 0;
+    return game->rules.wraps || game->ghost_left_ms > 0;
 }
 
 static void move_snake(struct game *game, struct cell head, bool grow)
@@ -176,7 +170,7 @@ static void eat_food(struct game *game)
 {
     int points = FOOD_POINTS;
 
-    if (game->mode != MODE_ZEN) {
+    if (game->rules.combos) {
         game->combo = game->combo_left_ms > 0 ? SDL_min(game->combo + 1, COMBO_MAX) : 1;
         game->combo_left_ms = COMBO_WINDOW_MS;
         points *= game->combo;
@@ -193,7 +187,7 @@ static void eat_food(struct game *game)
     push_event(game, (struct game_event){
         .kind = EVENT_EAT, .cell = game->snake[0], .points = points, .combo = game->combo});
 
-    if (game_has_bonuses(game->mode) && game->bonus == BONUS_NONE && game->foods_since_bonus >= FOODS_PER_BONUS) {
+    if (game->rules.bonuses && game->bonus == BONUS_NONE && game->foods_since_bonus >= FOODS_PER_BONUS) {
         spawn_bonus(game);
     }
 
@@ -274,7 +268,7 @@ static void step(struct game *game)
     const int solid_length = eats ? game->length : game->length - 1;
     const int hit = ghost ? -1 : snake_index_at(game, head, 0, solid_length);
 
-    if (hit >= 0 && game->mode != MODE_ZEN) {
+    if (hit >= 0 && !game->rules.bites) {
         finish(game, GAME_DIED, EVENT_DIE);
         return;
     }
@@ -334,7 +328,7 @@ void game_update(struct game *game, int elapsed_ms)
         return;
     }
 
-    if (game->mode == MODE_SPRINT) {
+    if (game->rules.time_limit_ms > 0) {
         game->time_left_ms = count_down(game->time_left_ms, elapsed_ms);
 
         if (game->time_left_ms == 0) {
@@ -355,33 +349,6 @@ void game_update(struct game *game, int elapsed_ms)
     if (game->status != GAME_RUNNING) {
         game->step_elapsed_ms = game_step_interval(game);
     }
-}
-
-const char *game_mode_name(enum game_mode mode)
-{
-    static const char *const names[MODE_COUNT] = {"Classic", "No walls", "Maze", "Zen", "Sprint"};
-
-    return names[mode];
-}
-
-const char *game_mode_description(enum game_mode mode)
-{
-    static const char *const descriptions[MODE_COUNT] = {
-        "Walls kill. No bonuses.",
-        "Pass through edges. Bonuses on.",
-        "Avoid the blocks. Bonuses on.",
-        "No death. Biting yourself cuts the tail.",
-        "Score as much as you can in 60 seconds.",
-    };
-
-    return descriptions[mode];
-}
-
-const char *game_speed_name(enum game_speed speed)
-{
-    static const char *const names[SPEED_COUNT] = {"Chill", "Normal", "Fast"};
-
-    return names[speed];
 }
 
 const char *bonus_name(enum bonus_kind bonus)

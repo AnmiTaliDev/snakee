@@ -53,11 +53,12 @@ static void build_main(struct menu *menu, const struct settings *settings)
     }
 
     add_option(menu, ITEM_SPEED, "Speed", game_speed_name(settings->speed));
+    add_button(menu, ITEM_DAILY, "Daily run");
     add_button(menu, ITEM_PROGRESS, "Records");
     add_button(menu, ITEM_HELP, "How to play");
     add_button(menu, ITEM_SETTINGS, "Settings");
     add_button(menu, ITEM_QUIT, "Quit");
-    layout(menu, 68, MAIN_SPACING, ITEM_WIDTH);
+    layout(menu, 66, MAIN_SPACING, ITEM_WIDTH);
 }
 
 static void build_settings(struct menu *menu, const struct settings *settings)

@@ -35,19 +35,40 @@ static void draw_title_snake(const struct app *app, int y)
     }
 }
 
-static void draw_main_screen(struct app *app)
+static void draw_selection_info(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
     const struct settings *settings = &app->profile.settings;
+    struct menu menu;
+    char description[80];
     char best[48];
 
-    SDL_snprintf(best, sizeof(best), "Best: %d",
-                 *profile_record(&app->profile, settings->mode, settings->map, settings->speed));
+    app_build_menu(app, &menu);
+
+    if (menu.items[app->selected].action == ITEM_DAILY) {
+        const int today = app_today();
+        const struct game_setup setup = setup_daily(today);
+
+        SDL_snprintf(description, sizeof(description), "Today: %s map, %s", level_name(setup.rules.map),
+                     setup.rules.wraps ? "open edges" : "deadly edges");
+        SDL_snprintf(best, sizeof(best), "Today's best: %d", daily_best(&app->profile.daily, today));
+    } else {
+        SDL_strlcpy(description, game_mode_description(settings->mode), sizeof(description));
+        SDL_snprintf(best, sizeof(best), "Best: %d",
+                     *profile_record(&app->profile, settings->mode, settings->map, settings->speed));
+    }
+
+    ui_label(app, description, CENTER_X, 220, 1, ALIGN_CENTER, theme->text);
+    ui_label(app, best, CENTER_X, 236, 1, ALIGN_CENTER, theme->accent);
+}
+
+static void draw_main_screen(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
     ui_label(app, "SNAKEE", CENTER_X, 12, 4, ALIGN_CENTER, theme->snake_light);
     draw_title_snake(app, 52);
     ui_menu(app);
-    ui_label(app, game_mode_description(settings->mode), CENTER_X, 220, 1, ALIGN_CENTER, theme->text);
-    ui_label(app, best, CENTER_X, 236, 1, ALIGN_CENTER, theme->accent);
+    draw_selection_info(app);
     char hint[64];
 
     if (app->using_gamepad) {

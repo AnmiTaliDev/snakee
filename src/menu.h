@@ -29,6 +29,7 @@ enum menu_action {
     ITEM_MODE,
     ITEM_MAP,
     ITEM_SPEED,
+    ITEM_DAILY,
     ITEM_PROGRESS,
     ITEM_PAGE,
     ITEM_HELP,

@@ -21,6 +21,11 @@ enum command {
     COMMAND_RESTART,
 };
 
+enum launch {
+    LAUNCH_FREE,
+    LAUNCH_DAILY,
+};
+
 struct app {
     SDL_Window *window;
     SDL_Renderer *renderer;
@@ -40,6 +45,8 @@ struct app {
     bool quit_requested;
 
     struct game game;
+    enum launch launch;
+    int run_day;
     bool waiting_for_input;
     int over_elapsed_ms;
     int record_at_start;
@@ -56,3 +63,4 @@ void app_pointer_click(struct app *app, int x, int y);
 void app_focus_lost(struct app *app);
 void app_toggle_fullscreen(struct app *app);
 void app_build_menu(const struct app *app, struct menu *menu);
+int app_today(void);

@@ -37,8 +37,7 @@ static bool game_in_progress(const struct app *app)
 
 static void submit_score(struct app *app)
 {
-    const struct settings *settings = &app->profile.settings;
-    int *record = profile_record(&app->profile, app->game.mode, settings->map, app->game.speed);
+    int *record = profile_record(&app->profile, app->game.mode, app->game.rules.map, app->game.speed);
 
     if (app->game.score > *record) {
         *record = app->game.score;
@@ -48,6 +47,10 @@ static void submit_score(struct app *app)
 static void end_run(struct app *app)
 {
     submit_score(app);
+
+    if (app->game.mode == MODE_DAILY && app->game.played_ms > 0) {
+        daily_submit(&app->profile.daily, app->run_day, app->game.score);
+    }
 
     if (!app->run_recorded && app->game.played_ms > 0) {
         stats_add_run(&app->profile.stats, &app->game);
@@ -60,18 +63,54 @@ void app_build_menu(const struct app *app, struct menu *menu)
     menu_build(menu, app->screen, (struct menu_context){.settings = &app->profile.settings, .page = app->page});
 }
 
-static void start_game(struct app *app)
+int app_today(void)
+{
+    SDL_Time now = 0;
+    SDL_DateTime date = {};
+
+    if (!SDL_GetCurrentTime(&now) || !SDL_TimeToDateTime(now, &date, true)) {
+        SDL_Log("Failed to read the current date: %s", SDL_GetError());
+    }
+
+    return date.year * 10000 + date.month * 100 + date.day;
+}
+
+static struct game_setup next_setup(struct app *app)
 {
     const struct settings *settings = &app->profile.settings;
 
-    game_start(&app->game, settings->mode, settings->map, settings->speed, SDL_GetTicksNS());
+    if (app->launch == LAUNCH_DAILY) {
+        app->run_day = app_today();
+        return setup_daily(app->run_day);
+    }
+
+    return setup_free(settings->mode, settings->map, settings->speed, SDL_GetTicksNS());
+}
+
+static void start_game(struct app *app)
+{
+    const struct game_setup setup = next_setup(app);
+
+    game_start(&app->game, &setup);
     effects_reset(&app->effects);
-    app->record_at_start = *profile_record(&app->profile, settings->mode, settings->map, settings->speed);
+
+    if (setup.mode == MODE_DAILY) {
+        app->record_at_start = daily_best(&app->profile.daily, app->run_day);
+    } else {
+        app->record_at_start = *profile_record(&app->profile, setup.mode, setup.rules.map, setup.speed);
+    }
+
     app->waiting_for_input = true;
     app->over_elapsed_ms = 0;
     app->run_recorded = false;
     open_screen(app, SCREEN_PLAYING);
     save(app);
+}
+
+static void launch_game(struct app *app, enum launch launch)
+{
+    app->launch = launch;
+    start_game(app);
 }
 
 static void restart_game(struct app *app)
@@ -280,7 +319,7 @@ static void change_option(struct app *app, enum menu_action action, int delta)
 
     switch (action) {
     case ITEM_MODE:
-        settings->mode = (enum game_mode)cycle(settings->mode, delta, MODE_COUNT);
+        settings->mode = (enum game_mode)cycle(settings->mode, delta, MODE_FREE_COUNT);
         break;
     case ITEM_PAGE:
         app->page = (enum progress_page)cycle(app->page, delta, PAGE_COUNT);
@@ -347,7 +386,10 @@ static void activate(struct app *app, enum menu_action action)
 
     switch (action) {
     case ITEM_PLAY:
-        start_game(app);
+        launch_game(app, LAUNCH_FREE);
+        break;
+    case ITEM_DAILY:
+        launch_game(app, LAUNCH_DAILY);
         break;
     case ITEM_PROGRESS:
         open_screen(app, SCREEN_PROGRESS);

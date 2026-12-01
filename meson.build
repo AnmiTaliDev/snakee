@@ -14,7 +14,7 @@ math = meson.get_compiler('c').find_library('m', required: false)
 
 core = static_library(
   'snakee-core',
-  files('src/game.c', 'src/level.c', 'src/progress.c', 'src/storage.c', 'src/theme.c'),
+  files('src/game.c', 'src/level.c', 'src/progress.c', 'src/rules.c', 'src/storage.c', 'src/theme.c'),
   dependencies: sdl3,
 )
 

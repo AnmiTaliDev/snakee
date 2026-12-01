@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "level.h"
+#include "rules.h"
 
 constexpr int TURN_QUEUE_SIZE = 3;
 constexpr int GAME_EVENT_CAPACITY = 16;
@@ -16,7 +17,6 @@ constexpr int GHOST_DURATION_MS = 6000;
 constexpr int DOUBLE_DURATION_MS = 10000;
 constexpr int BONUS_LIFETIME_MS = 7000;
 constexpr int FOODS_PER_BONUS = 4;
-constexpr int SPRINT_DURATION_MS = 60000;
 constexpr int CUT_LENGTH = 4;
 constexpr int MINIMUM_LENGTH = 3;
 constexpr int FOOD_POINTS = 10;
@@ -27,22 +27,6 @@ enum direction {
     DIRECTION_RIGHT,
     DIRECTION_DOWN,
     DIRECTION_LEFT,
-};
-
-enum game_mode {
-    MODE_CLASSIC,
-    MODE_WRAP,
-    MODE_MAZE,
-    MODE_ZEN,
-    MODE_SPRINT,
-    MODE_COUNT,
-};
-
-enum game_speed {
-    SPEED_CHILL,
-    SPEED_NORMAL,
-    SPEED_FAST,
-    SPEED_COUNT,
 };
 
 enum bonus_kind {
@@ -88,6 +72,7 @@ struct game_event {
 struct game {
     enum game_mode mode;
     enum game_speed speed;
+    struct rules rules;
     enum game_status status;
     struct level level;
 
@@ -124,16 +109,12 @@ struct game {
     int event_count;
 };
 
-void game_start(struct game *game, enum game_mode mode, enum map_id map, enum game_speed speed, Uint64 seed);
+void game_start(struct game *game, const struct game_setup *setup);
 void game_turn(struct game *game, enum direction direction);
 void game_update(struct game *game, int elapsed_ms);
 int game_step_interval(const struct game *game);
 float game_step_progress(const struct game *game);
-bool game_has_bonuses(enum game_mode mode);
 enum direction direction_opposite(enum direction direction);
 struct cell direction_offset(enum direction direction);
 bool cell_equals(struct cell first, struct cell second);
-const char *game_mode_name(enum game_mode mode);
-const char *game_mode_description(enum game_mode mode);
-const char *game_speed_name(enum game_speed speed);
 const char *bonus_name(enum bonus_kind bonus);

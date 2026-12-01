@@ -22,6 +22,7 @@ struct profile {
     struct settings settings;
     int records[MODE_COUNT][MAP_COUNT][SPEED_COUNT];
     struct stats stats;
+    struct daily daily;
 };
 
 void profile_reset(struct profile *profile);

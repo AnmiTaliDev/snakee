@@ -1,6 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "progress.h"
 
+void daily_submit(struct daily *daily, int day, int score)
+{
+    if (daily->day != day) {
+        daily->day = day;
+        daily->best = 0;
+        daily->days_played++;
+    }
+
+    daily->best = SDL_max(daily->best, score);
+}
+
+int daily_best(const struct daily *daily, int day)
+{
+    return daily->day == day ? daily->best : 0;
+}
+
 void stats_add_run(struct stats *stats, const struct game *game)
 {
     stats->runs[game->mode]++;

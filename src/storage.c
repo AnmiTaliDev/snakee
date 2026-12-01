@@ -42,7 +42,7 @@ static void apply_setting(struct settings *settings, const char *key, int value)
         settings->rumble = value != 0;
     } else if (SDL_strcmp(key, "fullscreen") == 0) {
         settings->fullscreen = value != 0;
-    } else if (SDL_strcmp(key, "mode") == 0 && in_range(value, MODE_COUNT)) {
+    } else if (SDL_strcmp(key, "mode") == 0 && in_range(value, MODE_FREE_COUNT)) {
         settings->mode = (enum game_mode)value;
     } else if (SDL_strcmp(key, "map") == 0 && in_range(value, MAP_COUNT)) {
         settings->map = (enum map_id)value;
@@ -112,6 +112,13 @@ static void apply_line(struct profile *profile, const char *line)
     char key[16];
 
     if (apply_stat(&profile->stats, line)) {
+        return;
+    }
+
+    struct daily daily = {};
+
+    if (SDL_sscanf(line, "daily %d %d %d", &daily.day, &daily.best, &daily.days_played) == 3) {
+        profile->daily = daily;
         return;
     }
 
@@ -199,6 +206,7 @@ bool profile_save(const struct profile *profile, const char *path)
 
     write_profile(profile, stream);
     write_stats(&profile->stats, stream);
+    SDL_IOprintf(stream, "daily %d %d %d\n", profile->daily.day, profile->daily.best, profile->daily.days_played);
 
     const bool written = SDL_GetIOStatus(stream) != SDL_IO_STATUS_ERROR;
 
