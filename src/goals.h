@@ -6,8 +6,8 @@
 #include "game.h"
 #include "progress.h"
 
-constexpr int MISSION_SLOTS = 3;
-constexpr int ACHIEVEMENT_COUNT = 14;
+static constexpr int MISSION_SLOTS = 3;
+static constexpr int ACHIEVEMENT_COUNT = 14;
 
 struct mission {
     int index;

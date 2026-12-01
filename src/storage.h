@@ -7,7 +7,7 @@
 #include "keys.h"
 #include "progress.h"
 
-constexpr int VOLUME_MAX = 10;
+static constexpr int VOLUME_MAX = 10;
 
 struct settings {
     int theme;

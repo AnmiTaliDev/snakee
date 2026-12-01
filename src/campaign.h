@@ -5,7 +5,7 @@
 
 #include "rules.h"
 
-constexpr int CAMPAIGN_LEVEL_COUNT = 12;
+static constexpr int CAMPAIGN_LEVEL_COUNT = 12;
 
 struct game_setup setup_campaign(int level);
 const char *campaign_level_name(int level);

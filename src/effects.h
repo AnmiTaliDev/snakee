@@ -5,9 +5,9 @@
 
 #include "text.h"
 
-constexpr int PARTICLE_CAPACITY = 160;
-constexpr int POPUP_CAPACITY = 8;
-constexpr int POPUP_LENGTH = 20;
+static constexpr int PARTICLE_CAPACITY = 160;
+static constexpr int POPUP_CAPACITY = 8;
+static constexpr int POPUP_LENGTH = 20;
 
 struct particle {
     float x;

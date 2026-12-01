@@ -5,7 +5,7 @@
 
 #include "level.h"
 
-constexpr int SPRINT_DURATION_MS = 60000;
+static constexpr int SPRINT_DURATION_MS = 60000;
 
 enum game_mode {
     MODE_CLASSIC,
@@ -19,7 +19,7 @@ enum game_mode {
     MODE_COUNT,
 };
 
-constexpr int MODE_FREE_COUNT = MODE_DAILY;
+static constexpr int MODE_FREE_COUNT = MODE_DAILY;
 
 enum game_speed {
     SPEED_CHILL,

@@ -3,8 +3,8 @@
 
 #include <SDL3/SDL.h>
 
-constexpr int TEXT_FIRST_GLYPH = 32;
-constexpr int TEXT_GLYPH_COUNT = 95;
+static constexpr int TEXT_FIRST_GLYPH = 32;
+static constexpr int TEXT_GLYPH_COUNT = 95;
 
 enum text_align {
     ALIGN_LEFT,

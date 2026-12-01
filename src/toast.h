@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
-constexpr int TOAST_CAPACITY = 6;
-constexpr int TOAST_LENGTH = 48;
+static constexpr int TOAST_CAPACITY = 6;
+static constexpr int TOAST_LENGTH = 48;
 
 struct toasts {
     char messages[TOAST_CAPACITY][TOAST_LENGTH];

@@ -7,22 +7,22 @@
 #include "level.h"
 #include "rules.h"
 
-constexpr int TURN_QUEUE_SIZE = 3;
-constexpr int GAME_EVENT_CAPACITY = 16;
+static constexpr int TURN_QUEUE_SIZE = 3;
+static constexpr int GAME_EVENT_CAPACITY = 16;
 
-constexpr int COMBO_MAX = 5;
-constexpr int COMBO_WINDOW_MS = 4000;
-constexpr int SLOW_DURATION_MS = 8000;
-constexpr int GHOST_DURATION_MS = 6000;
-constexpr int DOUBLE_DURATION_MS = 10000;
-constexpr int BONUS_LIFETIME_MS = 7000;
-constexpr int FOODS_PER_BONUS = 4;
-constexpr int CUT_LENGTH = 4;
-constexpr int MINIMUM_LENGTH = 3;
-constexpr int FOOD_POINTS = 10;
-constexpr int PORTAL_PAIRS_MAX = 2;
-constexpr int MOVERS_MAX = 6;
-constexpr int GOLD_POINTS = 50;
+static constexpr int COMBO_MAX = 5;
+static constexpr int COMBO_WINDOW_MS = 4000;
+static constexpr int SLOW_DURATION_MS = 8000;
+static constexpr int GHOST_DURATION_MS = 6000;
+static constexpr int DOUBLE_DURATION_MS = 10000;
+static constexpr int BONUS_LIFETIME_MS = 7000;
+static constexpr int FOODS_PER_BONUS = 4;
+static constexpr int CUT_LENGTH = 4;
+static constexpr int MINIMUM_LENGTH = 3;
+static constexpr int FOOD_POINTS = 10;
+static constexpr int PORTAL_PAIRS_MAX = 2;
+static constexpr int MOVERS_MAX = 6;
+static constexpr int GOLD_POINTS = 50;
 
 enum direction {
     DIRECTION_UP,

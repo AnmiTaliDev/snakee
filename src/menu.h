@@ -5,8 +5,8 @@
 
 #include "storage.h"
 
-constexpr int MENU_CAPACITY = 12;
-constexpr int MENU_VALUE_LENGTH = 16;
+static constexpr int MENU_CAPACITY = 12;
+static constexpr int MENU_VALUE_LENGTH = 16;
 
 enum progress_page {
     PAGE_RECORDS,

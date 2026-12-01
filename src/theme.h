@@ -3,7 +3,7 @@
 
 #include <SDL3/SDL_pixels.h>
 
-constexpr int THEME_COUNT = 7;
+static constexpr int THEME_COUNT = 7;
 
 enum skin_id {
     SKIN_PLAIN,
