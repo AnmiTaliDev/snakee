@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include "game.h"
+
+constexpr int VOLUME_MAX = 10;
+
+struct settings {
+    int theme;
+    int volume;
+    bool smooth;
+    bool shake;
+    bool fullscreen;
+    enum game_mode mode;
+    enum map_id map;
+    enum game_speed speed;
+};
+
+struct profile {
+    struct settings settings;
+    int records[MODE_COUNT][MAP_COUNT][SPEED_COUNT];
+};
+
+void profile_reset(struct profile *profile);
+int *profile_record(struct profile *profile, enum game_mode mode, enum map_id map, enum game_speed speed);
+void profile_load(struct profile *profile, const char *path);
+bool profile_save(const struct profile *profile, const char *path);
