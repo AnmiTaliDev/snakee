@@ -13,6 +13,7 @@
 #include "text.h"
 #include "toast.h"
 #include "touch.h"
+#include "vibration.h"
 
 enum command {
     COMMAND_UP,
@@ -39,6 +40,7 @@ struct app {
     bool using_gamepad;
     struct layout layout;
     struct touch touch;
+    struct vibration vibration;
 
     struct text text;
     struct audio audio;
@@ -77,6 +79,7 @@ void app_pointer_move(struct app *app, int x, int y);
 void app_pointer_click(struct app *app, int x, int y);
 void app_focus_lost(struct app *app);
 void app_focus_gained(struct app *app);
+void app_enter_background(struct app *app);
 void app_resize(struct app *app);
 void app_bind_key(struct app *app, SDL_Scancode key);
 void app_toggle_fullscreen(struct app *app);

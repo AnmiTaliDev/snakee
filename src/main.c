@@ -22,13 +22,23 @@ SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_un
     *appstate = app;
     SDL_SetAppMetadata("snakee", SNAKEE_VERSION, "dev.anmitali.snakee");
 
+    SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+
+#ifdef SDL_PLATFORM_ANDROID
+    app->layout.mobile = true;
+    app->layout.touch = true;
+    const SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_FULLSCREEN;
+#else
+    const SDL_WindowFlags window_flags = SDL_WINDOW_RESIZABLE;
+#endif
+
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("Failed to initialize SDL: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
     if (!SDL_CreateWindowAndRenderer("snakee", SCREEN_WIDTH * WINDOW_SCALE, SCREEN_HEIGHT * WINDOW_SCALE,
-                                     SDL_WINDOW_RESIZABLE, &app->window, &app->renderer)) {
+                                     window_flags, &app->window, &app->renderer)) {
         SDL_Log("Failed to create window: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }

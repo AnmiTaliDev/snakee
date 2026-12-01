@@ -25,6 +25,7 @@ static bool fixed_command(SDL_Scancode scancode, enum command *command)
         return true;
     case SDL_SCANCODE_ESCAPE:
     case SDL_SCANCODE_BACKSPACE:
+    case SDL_SCANCODE_AC_BACK:
         *command = COMMAND_BACK;
         return true;
     default:
@@ -125,6 +126,28 @@ void input_handle_event(struct app *app, SDL_Event *event)
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         app_resize(app);
+        break;
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+    case SDL_EVENT_TERMINATING:
+        app_enter_background(app);
+        break;
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        app_focus_gained(app);
+        break;
+    case SDL_EVENT_RENDER_DEVICE_RESET:
+        text_quit(&app->text);
+
+        if (!text_init(&app->text, app->renderer)) {
+            SDL_Log("Failed to reload font: %s", SDL_GetError());
+        }
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_LOST:
+    case SDL_EVENT_WINDOW_MINIMIZED:
+        music_set_active(&app->music, false);
+        app_focus_lost(app);
+        break;
+    case SDL_EVENT_WINDOW_FOCUS_GAINED:
+        app_focus_gained(app);
         break;
     default:
         gamepad_handle_event(app, event);

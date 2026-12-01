@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "gamepad.h"
 
+#include "vibration.h"
+
 static constexpr int STICK_PRESS_THRESHOLD = 18000;
 static constexpr int STICK_RELEASE_THRESHOLD = 12000;
 static constexpr int STICK_NEUTRAL = -1;
@@ -23,8 +25,17 @@ static const struct pulse PULSES[RUMBLE_COUNT] = {
 
 void gamepad_rumble(const struct app *app, enum rumble rumble)
 {
-    if (app->using_gamepad && app->profile.settings.rumble) {
-        SDL_RumbleGamepad(app->gamepad, PULSES[rumble].low, PULSES[rumble].high, PULSES[rumble].duration_ms);
+    const struct pulse *pulse = &PULSES[rumble];
+
+    if (!app->profile.settings.rumble) {
+        return;
+    }
+
+    if (app->using_gamepad) {
+        SDL_RumbleGamepad(app->gamepad, pulse->low, pulse->high, pulse->duration_ms);
+    } else {
+        vibration_play(&app->vibration, (float)SDL_max(pulse->low, pulse->high) / (float)SDL_MAX_UINT16,
+                       pulse->duration_ms);
     }
 }
 

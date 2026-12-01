@@ -40,6 +40,7 @@ executable(
     'src/ui_campaign.c',
     'src/ui_progress.c',
     'src/ui_widgets.c',
+    'src/vibration.c',
   ),
   c_args: '-DSNAKEE_VERSION="' + meson.project_version() + '"',
   link_with: core,

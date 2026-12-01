@@ -54,13 +54,18 @@ static void submit_score(struct app *app)
     }
 }
 
-static void end_run(struct app *app)
+static void keep_scores(struct app *app)
 {
     submit_score(app);
 
     if (app->game.mode == MODE_DAILY && app->game.played_ms > 0) {
         daily_submit(&app->profile.daily, app->run_day, app->game.score);
     }
+}
+
+static void end_run(struct app *app)
+{
+    keep_scores(app);
 
     if (!app->run_recorded && app->game.played_ms > 0) {
         stats_add_run(&app->profile.stats, &app->game);
@@ -202,7 +207,9 @@ void app_init(struct app *app)
     layout_set_orientation(&app->layout, false);
     open_screen(app, SCREEN_MENU);
 
-    if (app->profile.settings.fullscreen) {
+    if (app->layout.mobile) {
+        vibration_init(&app->vibration);
+    } else if (app->profile.settings.fullscreen) {
         apply_fullscreen(app);
     }
 }
@@ -232,7 +239,9 @@ void app_resize(struct app *app)
         SDL_Log("Failed to set logical presentation: %s", SDL_GetError());
     }
 
-    SDL_SetWindowMinimumSize(app->window, app->layout.width, app->layout.height);
+    if (!app->layout.mobile) {
+        SDL_SetWindowMinimumSize(app->window, app->layout.width, app->layout.height);
+    }
 }
 
 void app_quit(struct app *app)
@@ -242,6 +251,7 @@ void app_quit(struct app *app)
     }
 
     save(app);
+    vibration_quit(&app->vibration);
     audio_quit(&app->audio);
     music_quit(&app->music);
 }
@@ -745,4 +755,17 @@ void app_focus_lost(struct app *app)
 void app_focus_gained(struct app *app)
 {
     music_set_active(&app->music, true);
+}
+
+void app_enter_background(struct app *app)
+{
+    music_set_active(&app->music, false);
+    pause_game(app);
+    app->touch.active = false;
+
+    if (game_in_progress(app)) {
+        keep_scores(app);
+    }
+
+    save(app);
 }

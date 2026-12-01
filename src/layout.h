@@ -6,6 +6,7 @@
 struct layout {
     bool portrait;
     bool touch;
+    bool mobile;
     int width;
     int height;
     SDL_Rect field;

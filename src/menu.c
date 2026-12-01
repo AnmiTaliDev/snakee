@@ -91,7 +91,10 @@ static void build_main(struct menu *menu, const struct settings *settings, const
     add_button(menu, ITEM_PROGRESS, "Progress");
     add_button(menu, ITEM_HELP, "How to play");
     add_button(menu, ITEM_SETTINGS, "Settings");
-    add_button(menu, ITEM_QUIT, "Quit");
+
+    if (!layout->mobile) {
+        add_button(menu, ITEM_QUIT, "Quit");
+    }
 
     if (layout->portrait) {
         arrange(menu, layout, (struct placement){96, 30, 26}, ITEM_WIDTH);
@@ -117,8 +120,11 @@ static void build_settings(struct menu *menu, const struct settings *settings, c
     add_option(menu, ITEM_SHAKE, "Screen shake", toggle_name(settings->shake));
     add_option(menu, ITEM_RUMBLE, "Vibration", toggle_name(settings->rumble));
     add_option(menu, ITEM_COUNTDOWN, "Resume countdown", toggle_name(settings->countdown));
-    add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
-    add_button(menu, ITEM_KEYS, "Key bindings");
+
+    if (!layout->mobile) {
+        add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
+        add_button(menu, ITEM_KEYS, "Key bindings");
+    }
 
     add_button(menu, ITEM_BACK, "Back");
 
