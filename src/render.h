@@ -11,7 +11,10 @@ struct playfield_view {
     float progress;
     Uint64 time_ms;
     int skin;
+    bool rotated;
 };
+
+SDL_Point render_cell_position(SDL_Point origin, bool rotated, struct cell cell);
 
 void render_background(SDL_Renderer *renderer, const struct theme *theme);
 void render_playfield(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,

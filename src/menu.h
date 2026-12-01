@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL_rect.h>
 
+#include "layout.h"
 #include "storage.h"
 
 static constexpr int MENU_CAPACITY = 12;
@@ -88,6 +89,7 @@ struct menu_context {
     int campaign_level;
     bool has_next_level;
     int rebinding;
+    const struct layout *layout;
 };
 
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context);

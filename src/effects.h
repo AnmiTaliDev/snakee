@@ -41,4 +41,4 @@ void effects_popup(struct effects *effects, int x, int y, const char *string, SD
 void effects_shake(struct effects *effects, int duration_ms);
 void effects_update(struct effects *effects, int elapsed_ms);
 SDL_Point effects_shake_offset(struct effects *effects);
-void effects_draw(const struct effects *effects, SDL_Renderer *renderer, const struct text *text, SDL_Color shadow);
+void effects_draw(const struct effects *effects, SDL_Renderer *renderer, const struct text *text, SDL_Color shadow, int screen_width);

@@ -6,6 +6,7 @@
 #include "audio.h"
 #include "effects.h"
 #include "game.h"
+#include "layout.h"
 #include "menu.h"
 #include "music.h"
 #include "storage.h"
@@ -35,6 +36,7 @@ struct app {
     SDL_Gamepad *gamepad;
     int stick_direction;
     bool using_gamepad;
+    struct layout layout;
 
     struct text text;
     struct audio audio;
@@ -73,6 +75,7 @@ void app_pointer_move(struct app *app, int x, int y);
 void app_pointer_click(struct app *app, int x, int y);
 void app_focus_lost(struct app *app);
 void app_focus_gained(struct app *app);
+void app_resize(struct app *app);
 void app_bind_key(struct app *app, SDL_Scancode key);
 void app_toggle_fullscreen(struct app *app);
 void app_build_menu(const struct app *app, struct menu *menu);

@@ -5,22 +5,32 @@
 #include "draw.h"
 #include "ui_widgets.h"
 
-static constexpr int CENTER_X = SCREEN_WIDTH / 2;
-static constexpr int TITLE_Y = 14;
-static constexpr int NAME_X = 60;
-static constexpr int FIRST_COLUMN_X = 280;
-static constexpr int COLUMN_SPACING = 70;
-static constexpr int STAT_LEFT_X = 110;
-static constexpr int STAT_RIGHT_X = 370;
-static constexpr int TABLE_Y = 46;
-static constexpr int RECORD_ROW_HEIGHT = 13;
-static constexpr int STAT_ROW_HEIGHT = 16;
+struct table {
+    int title_y;
+    int top;
+    int name_x;
+    int first_column_x;
+    int column_spacing;
+    int record_row_height;
+    int stat_left_x;
+    int stat_right_x;
+    int stat_row_height;
+};
+
+static const struct table LANDSCAPE_TABLE = {14, 46, 60, 280, 70, 13, 110, 370, 16};
+static const struct table PORTRAIT_TABLE = {30, 90, 8, 160, 51, 20, 24, 246, 26};
+
+static const struct table *table_for(const struct app *app)
+{
+    return app->layout.portrait ? &PORTRAIT_TABLE : &LANDSCAPE_TABLE;
+}
 
 static void draw_record_row(struct app *app, int y, const char *name, enum game_mode mode, enum map_id map)
 {
     const struct theme *theme = ui_theme(app);
+    const struct table *table = table_for(app);
 
-    ui_label(app, name, NAME_X, y, 1, ALIGN_LEFT, theme->text);
+    ui_label(app, name, table->name_x, y, 1, ALIGN_LEFT, theme->text);
 
     for (int speed = 0; speed < SPEED_COUNT; speed++) {
         const int record = *profile_record(&app->profile, mode, map, (enum game_speed)speed);
@@ -30,7 +40,7 @@ static void draw_record_row(struct app *app, int y, const char *name, enum game_
             SDL_snprintf(string, sizeof(string), "%d", record);
         }
 
-        ui_label(app, string, FIRST_COLUMN_X + speed * COLUMN_SPACING, y, 1, ALIGN_RIGHT,
+        ui_label(app, string, table->first_column_x + speed * table->column_spacing, y, 1, ALIGN_RIGHT,
                  record > 0 ? theme->accent : theme->text_dim);
     }
 }
@@ -38,16 +48,17 @@ static void draw_record_row(struct app *app, int y, const char *name, enum game_
 static void draw_records(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
-    int y = TABLE_Y;
+    const struct table *table = table_for(app);
+    int y = table->top;
 
-    ui_label(app, "Mode", NAME_X, y, 1, ALIGN_LEFT, theme->text_dim);
+    ui_label(app, "Mode", table->name_x, y, 1, ALIGN_LEFT, theme->text_dim);
 
     for (int speed = 0; speed < SPEED_COUNT; speed++) {
-        ui_label(app, game_speed_name((enum game_speed)speed), FIRST_COLUMN_X + speed * COLUMN_SPACING, y, 1,
-                 ALIGN_RIGHT, theme->text_dim);
+        ui_label(app, game_speed_name((enum game_speed)speed),
+                 table->first_column_x + speed * table->column_spacing, y, 1, ALIGN_RIGHT, theme->text_dim);
     }
 
-    y += RECORD_ROW_HEIGHT + 3;
+    y += table->record_row_height + 3;
 
     for (int mode = 0; mode < MODE_COUNT; mode++) {
         if (mode == MODE_MAZE || mode == MODE_CAMPAIGN) {
@@ -55,7 +66,7 @@ static void draw_records(struct app *app)
         }
 
         draw_record_row(app, y, game_mode_name((enum game_mode)mode), (enum game_mode)mode, MAP_PILLARS);
-        y += RECORD_ROW_HEIGHT;
+        y += table->record_row_height;
     }
 
     for (int map = 0; map < MAP_COUNT; map++) {
@@ -63,17 +74,18 @@ static void draw_records(struct app *app)
 
         SDL_snprintf(name, sizeof(name), "Maze: %s", level_name((enum map_id)map));
         draw_record_row(app, y, name, MODE_MAZE, (enum map_id)map);
-        y += RECORD_ROW_HEIGHT;
+        y += table->record_row_height;
     }
 }
 
 static void draw_stat(struct app *app, int row, const char *name, const char *value)
 {
     const struct theme *theme = ui_theme(app);
-    const int y = TABLE_Y + 8 + row * STAT_ROW_HEIGHT;
+    const struct table *table = table_for(app);
+    const int y = table->top + 8 + row * table->stat_row_height;
 
-    ui_label(app, name, STAT_LEFT_X, y, 1, ALIGN_LEFT, theme->text);
-    ui_label(app, value, STAT_RIGHT_X, y, 1, ALIGN_RIGHT, theme->accent);
+    ui_label(app, name, table->stat_left_x, y, 1, ALIGN_LEFT, theme->text);
+    ui_label(app, value, table->stat_right_x, y, 1, ALIGN_RIGHT, theme->accent);
 }
 
 static void draw_number(struct app *app, int row, const char *name, Uint64 value)
@@ -109,39 +121,53 @@ static void draw_missions(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
     const struct goals *goals = &app->profile.goals;
+    const bool portrait = app->layout.portrait;
+    const int center = app->layout.width / 2;
+    const int panel_width = portrait ? 250 : 320;
+    const int panel_height = portrait ? 40 : 24;
+    const int spacing = portrait ? 56 : 34;
+    const int top = portrait ? 100 : 56;
+    const int summary_y = portrait ? 290 : 168;
     char string[96];
 
     for (int slot = 0; slot < MISSION_SLOTS; slot++) {
-        const int y = 56 + slot * 34;
+        const int y = top + slot * spacing;
 
-        draw_panel(app->renderer, (SDL_Rect){80, y, 320, 24}, theme->panel, theme->border, theme->shadow);
+        draw_panel(app->renderer, (SDL_Rect){center - panel_width / 2, y, panel_width, panel_height}, theme->panel,
+                   theme->border, theme->shadow);
         mission_text(goals->missions[slot], string, sizeof(string));
-        ui_label(app, string, CENTER_X, y + 7, 1, ALIGN_CENTER, theme->text);
+        ui_paragraph(app, string, center, y + (portrait ? 9 : 7), panel_width - 12, ALIGN_CENTER, theme->text);
     }
 
     SDL_snprintf(string, sizeof(string), "Missions completed: %d", goals->missions_completed);
-    ui_label(app, string, CENTER_X, 168, 1, ALIGN_CENTER, theme->text_dim);
+    ui_label(app, string, center, summary_y, 1, ALIGN_CENTER, theme->text_dim);
     SDL_snprintf(string, sizeof(string), "Stars: %d", goals_stars(goals));
-    ui_label(app, string, CENTER_X, 184, 1, ALIGN_CENTER, theme->accent);
-    ui_label(app, "Each mission and achievement gives a star.", CENTER_X, 204, 1, ALIGN_CENTER, theme->text_dim);
+    ui_label(app, string, center, summary_y + 16, 1, ALIGN_CENTER, theme->accent);
+    ui_paragraph(app, "Each mission and achievement gives a star.", center, summary_y + 36, app->layout.width - 20,
+                 ALIGN_CENTER, theme->text_dim);
 }
 
 static void draw_achievements(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
+    const bool portrait = app->layout.portrait;
+    const int marker_x = portrait ? 8 : 47;
+    const int name_x = marker_x + 13;
+    const int description_x = portrait ? name_x : 176;
+    const int description_offset = portrait ? 11 : 0;
 
     for (int achievement = 0; achievement < ACHIEVEMENT_COUNT; achievement++) {
         const bool done = goals_has_achievement(&app->profile.goals, achievement);
-        const int y = 46 + achievement * 12;
+        const int y = portrait ? 66 + achievement * 24 : 46 + achievement * 12;
 
-        draw_frame(app->renderer, 47, y + 2, 5, 5, 1, done ? theme->accent : theme->text_dim);
+        draw_frame(app->renderer, marker_x, y + 2, 5, 5, 1, done ? theme->accent : theme->text_dim);
 
         if (done) {
-            draw_rect(app->renderer, 48, y + 3, 3, 3, theme->accent);
+            draw_rect(app->renderer, marker_x + 1, y + 3, 3, 3, theme->accent);
         }
 
-        ui_label(app, achievement_name(achievement), 60, y, 1, ALIGN_LEFT, done ? theme->accent : theme->text);
-        ui_label(app, achievement_description(achievement), 176, y, 1, ALIGN_LEFT,
+        ui_label(app, achievement_name(achievement), name_x, y, 1, ALIGN_LEFT, done ? theme->accent : theme->text);
+        ui_label(app, achievement_description(achievement), description_x, y + description_offset, 1, ALIGN_LEFT,
                  done ? theme->text : theme->text_dim);
     }
 }
@@ -152,7 +178,7 @@ void ui_progress(struct app *app)
 
     static const char *const titles[PAGE_COUNT] = {"RECORDS", "STATISTICS", "MISSIONS", "ACHIEVEMENTS"};
 
-    ui_label(app, titles[app->page], CENTER_X, TITLE_Y, 3, ALIGN_CENTER, theme->text);
+    ui_label(app, titles[app->page], app->layout.width / 2, table_for(app)->title_y, 3, ALIGN_CENTER, theme->text);
 
     switch (app->page) {
     case PAGE_RECORDS:

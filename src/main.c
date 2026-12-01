@@ -33,14 +33,6 @@ SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_un
         return SDL_APP_FAILURE;
     }
 
-    if (!SDL_SetRenderLogicalPresentation(app->renderer, SCREEN_WIDTH, SCREEN_HEIGHT,
-                                          SDL_LOGICAL_PRESENTATION_INTEGER_SCALE)) {
-        SDL_Log("Failed to set logical presentation: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    SDL_SetWindowMinimumSize(app->window, SCREEN_WIDTH, SCREEN_HEIGHT);
-
     if (!SDL_SetRenderVSync(app->renderer, 1)) {
         SDL_Log("Failed to enable vsync: %s", SDL_GetError());
     }
@@ -51,6 +43,7 @@ SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_un
     }
 
     app_init(app);
+    app_resize(app);
     last_ticks = SDL_GetTicks();
 
     return SDL_APP_CONTINUE;

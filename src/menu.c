@@ -4,7 +4,6 @@
 #include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_stdinc.h>
 
-#include "config.h"
 #include "theme.h"
 
 static constexpr int ITEM_HEIGHT = 14;
@@ -12,6 +11,12 @@ static constexpr int SPACING = 18;
 static constexpr int MAIN_SPACING = 15;
 static constexpr int ITEM_WIDTH = 220;
 static constexpr int NARROW_ITEM_WIDTH = 160;
+
+struct placement {
+    int top;
+    int spacing;
+    int height;
+};
 
 static struct menu_item *add_item(struct menu *menu, enum menu_action action, const char *label, const char *value)
 {
@@ -32,11 +37,18 @@ static void add_button(struct menu *menu, enum menu_action action, const char *l
     add_item(menu, action, label, "");
 }
 
-static void layout(struct menu *menu, int top, int spacing, int width)
+static void arrange(struct menu *menu, const struct layout *layout, struct placement placement, int width)
 {
     for (int i = 0; i < menu->count; i++) {
-        menu->items[i].rect = (SDL_Rect){(SCREEN_WIDTH - width) / 2, top + i * spacing, width, ITEM_HEIGHT};
+        menu->items[i].rect = (SDL_Rect){(layout->width - width) / 2, placement.top + i * placement.spacing, width,
+                                         placement.height};
     }
+}
+
+static void arrange_by_screen(struct menu *menu, const struct layout *layout, struct placement landscape,
+                              struct placement portrait)
+{
+    arrange(menu, layout, layout->portrait ? portrait : landscape, ITEM_WIDTH);
 }
 
 static const char *toggle_name(bool value)
@@ -44,7 +56,7 @@ static const char *toggle_name(bool value)
     return value ? "On" : "Off";
 }
 
-static void build_main(struct menu *menu, const struct settings *settings)
+static void build_main(struct menu *menu, const struct settings *settings, const struct layout *layout)
 {
     add_button(menu, ITEM_PLAY, "Play");
     add_option(menu, ITEM_MODE, "Mode", game_mode_name(settings->mode));
@@ -60,10 +72,15 @@ static void build_main(struct menu *menu, const struct settings *settings)
     add_button(menu, ITEM_HELP, "How to play");
     add_button(menu, ITEM_SETTINGS, "Settings");
     add_button(menu, ITEM_QUIT, "Quit");
-    layout(menu, 66, MAIN_SPACING, ITEM_WIDTH);
+
+    if (layout->portrait) {
+        arrange(menu, layout, (struct placement){96, 30, 26}, ITEM_WIDTH);
+    } else {
+        arrange(menu, layout, (struct placement){66, MAIN_SPACING, ITEM_HEIGHT}, ITEM_WIDTH);
+    }
 }
 
-static void build_settings(struct menu *menu, const struct settings *settings)
+static void build_settings(struct menu *menu, const struct settings *settings, const struct layout *layout)
 {
     char volume[MENU_VALUE_LENGTH];
     char music[MENU_VALUE_LENGTH];
@@ -80,29 +97,39 @@ static void build_settings(struct menu *menu, const struct settings *settings)
     add_option(menu, ITEM_COUNTDOWN, "Resume countdown", toggle_name(settings->countdown));
     add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
     add_button(menu, ITEM_KEYS, "Key bindings");
+
     add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 52, MAIN_SPACING, ITEM_WIDTH);
+
+    if (layout->portrait) {
+        arrange(menu, layout, (struct placement){70, 30, 26}, ITEM_WIDTH);
+    } else {
+        arrange(menu, layout, (struct placement){52, MAIN_SPACING, ITEM_HEIGHT}, ITEM_WIDTH);
+    }
 }
 
-static void build_progress(struct menu *menu, int page)
+static void build_pager(struct menu *menu, const struct layout *layout, const char *page)
+{
+    add_option(menu, ITEM_PAGE, "Page", page);
+    add_button(menu, ITEM_BACK, "Back");
+    arrange_by_screen(menu, layout, (struct placement){226, SPACING, ITEM_HEIGHT},
+                      (struct placement){414, 32, 26});
+}
+
+static void build_progress(struct menu *menu, const struct layout *layout, int page)
 {
     static const char *const pages[PAGE_COUNT] = {"Records", "Statistics", "Missions", "Achievements"};
 
-    add_option(menu, ITEM_PAGE, "Page", pages[page]);
-    add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 226, SPACING, ITEM_WIDTH);
+    build_pager(menu, layout, pages[page]);
 }
 
-static void build_help(struct menu *menu, int page)
+static void build_help(struct menu *menu, const struct layout *layout, int page)
 {
     static const char *const pages[HELP_COUNT] = {"Controls", "Bonuses", "Arena"};
 
-    add_option(menu, ITEM_PAGE, "Page", pages[page]);
-    add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 226, SPACING, ITEM_WIDTH);
+    build_pager(menu, layout, pages[page]);
 }
 
-static void build_campaign(struct menu *menu, int level)
+static void build_campaign(struct menu *menu, const struct layout *layout, int level)
 {
     char number[MENU_VALUE_LENGTH];
 
@@ -110,10 +137,31 @@ static void build_campaign(struct menu *menu, int level)
     add_button(menu, ITEM_START_LEVEL, "Start");
     add_option(menu, ITEM_LEVEL, "Level", number);
     add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 168, SPACING, ITEM_WIDTH);
+    arrange_by_screen(menu, layout, (struct placement){168, SPACING, ITEM_HEIGHT},
+                      (struct placement){300, 32, 26});
 }
 
-static void build_over(struct menu *menu, bool has_next_level)
+static void arrange_overlay(struct menu *menu, const struct layout *layout, int offset)
+{
+    const bool large = layout->portrait;
+    const struct placement placement = {
+        layout->height / 2 + offset,
+        large ? 26 : SPACING,
+        large ? 22 : ITEM_HEIGHT,
+    };
+
+    arrange(menu, layout, placement, NARROW_ITEM_WIDTH);
+}
+
+static void build_pause(struct menu *menu, const struct layout *layout)
+{
+    add_button(menu, ITEM_RESUME, "Resume");
+    add_button(menu, ITEM_RESTART, "Restart");
+    add_button(menu, ITEM_MAIN_MENU, "Main menu");
+    arrange_overlay(menu, layout, -5);
+}
+
+static void build_over(struct menu *menu, const struct layout *layout, bool has_next_level)
 {
     if (has_next_level) {
         add_button(menu, ITEM_NEXT_LEVEL, "Next level");
@@ -121,10 +169,10 @@ static void build_over(struct menu *menu, bool has_next_level)
 
     add_button(menu, ITEM_RESTART, "Play again");
     add_button(menu, ITEM_MAIN_MENU, "Main menu");
-    layout(menu, 146, SPACING, NARROW_ITEM_WIDTH);
+    arrange_overlay(menu, layout, 11);
 }
 
-static void build_keys(struct menu *menu, const struct settings *settings, int rebinding)
+static void build_keys(struct menu *menu, const struct layout *layout, const struct settings *settings, int rebinding)
 {
     for (int action = 0; action < KEY_ACTION_COUNT; action++) {
         const char *name = rebinding == action ? "Press a key" : SDL_GetScancodeName(settings->bindings.keys[action]);
@@ -135,7 +183,8 @@ static void build_keys(struct menu *menu, const struct settings *settings, int r
 
     add_button(menu, ITEM_RESET_KEYS, "Reset to default");
     add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 58, SPACING, ITEM_WIDTH);
+    arrange_by_screen(menu, layout, (struct placement){58, SPACING, ITEM_HEIGHT},
+                      (struct placement){100, 26, 22});
 }
 
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context)
@@ -146,31 +195,28 @@ void menu_build(struct menu *menu, enum screen screen, struct menu_context conte
 
     switch (screen) {
     case SCREEN_MENU:
-        build_main(menu, settings);
+        build_main(menu, settings, context.layout);
         break;
     case SCREEN_SETTINGS:
-        build_settings(menu, settings);
+        build_settings(menu, settings, context.layout);
         break;
     case SCREEN_HELP:
-        build_help(menu, context.page);
+        build_help(menu, context.layout, context.page);
         break;
     case SCREEN_PAUSE:
-        add_button(menu, ITEM_RESUME, "Resume");
-        add_button(menu, ITEM_RESTART, "Restart");
-        add_button(menu, ITEM_MAIN_MENU, "Main menu");
-        layout(menu, 130, SPACING, NARROW_ITEM_WIDTH);
+        build_pause(menu, context.layout);
         break;
     case SCREEN_OVER:
-        build_over(menu, context.has_next_level);
+        build_over(menu, context.layout, context.has_next_level);
         break;
     case SCREEN_KEYS:
-        build_keys(menu, settings, context.rebinding);
+        build_keys(menu, context.layout, settings, context.rebinding);
         break;
     case SCREEN_CAMPAIGN:
-        build_campaign(menu, context.campaign_level);
+        build_campaign(menu, context.layout, context.campaign_level);
         break;
     case SCREEN_PROGRESS:
-        build_progress(menu, context.page);
+        build_progress(menu, context.layout, context.page);
         break;
     case SCREEN_PLAYING:
         break;

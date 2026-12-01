@@ -111,6 +111,9 @@ void input_handle_event(struct app *app, SDL_Event *event)
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
         handle_mouse_button(app, event);
         break;
+    case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+        app_resize(app);
+        break;
     case SDL_EVENT_WINDOW_FOCUS_LOST:
     case SDL_EVENT_WINDOW_MINIMIZED:
         music_set_active(&app->music, false);

@@ -87,7 +87,8 @@ SDL_Point effects_shake_offset(struct effects *effects)
     };
 }
 
-void effects_draw(const struct effects *effects, SDL_Renderer *renderer, const struct text *text, SDL_Color shadow)
+void effects_draw(const struct effects *effects, SDL_Renderer *renderer, const struct text *text, SDL_Color shadow,
+                  int screen_width)
 {
     for (int i = 0; i < PARTICLE_CAPACITY; i++) {
         const struct particle *particle = &effects->particles[i];
@@ -104,7 +105,7 @@ void effects_draw(const struct effects *effects, SDL_Renderer *renderer, const s
 
         if (popup->left_ms > 0) {
             const int half_width = text_width(text, popup->string, 1) / 2;
-            const int x = SDL_clamp(popup->x, half_width + 2, SCREEN_WIDTH - half_width - 2);
+            const int x = SDL_clamp(popup->x, half_width + 2, screen_width - half_width - 2);
             const int y = popup->y - (POPUP_LIFETIME_MS - popup->left_ms) / 50;
 
             text_draw(text, popup->string, x + 1, y + 1, 1, ALIGN_CENTER, shadow);

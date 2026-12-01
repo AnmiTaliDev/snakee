@@ -80,6 +80,7 @@ void app_build_menu(const struct app *app, struct menu *menu)
         .campaign_level = app->campaign_level,
         .has_next_level = has_next_level,
         .rebinding = app->rebinding,
+        .layout = &app->layout,
     });
 }
 
@@ -198,11 +199,39 @@ void app_init(struct app *app)
     music_init(&app->music);
     app->held_command = -1;
     app->effects.random_state = SDL_GetTicksNS();
+    layout_set_orientation(&app->layout, false);
     open_screen(app, SCREEN_MENU);
 
     if (app->profile.settings.fullscreen) {
         apply_fullscreen(app);
     }
+}
+
+void app_resize(struct app *app)
+{
+    int width = 0;
+    int height = 0;
+
+    if (!SDL_GetWindowSize(app->window, &width, &height)) {
+        SDL_Log("Failed to read the window size: %s", SDL_GetError());
+        return;
+    }
+
+    const bool portrait = layout_wants_portrait(width, height);
+
+    if (portrait != app->layout.portrait) {
+        pause_game(app);
+        effects_reset(&app->effects);
+    }
+
+    layout_set_orientation(&app->layout, portrait);
+
+    if (!SDL_SetRenderLogicalPresentation(app->renderer, app->layout.width, app->layout.height,
+                                          SDL_LOGICAL_PRESENTATION_INTEGER_SCALE)) {
+        SDL_Log("Failed to set logical presentation: %s", SDL_GetError());
+    }
+
+    SDL_SetWindowMinimumSize(app->window, app->layout.width, app->layout.height);
 }
 
 void app_quit(struct app *app)
@@ -223,15 +252,18 @@ void app_toggle_fullscreen(struct app *app)
     save(app);
 }
 
-static SDL_Point cell_center(struct cell cell)
+static SDL_Point cell_center(const struct app *app, struct cell cell)
 {
-    return (SDL_Point){FIELD_X + cell.x * CELL_SIZE + CELL_SIZE / 2, FIELD_Y + cell.y * CELL_SIZE + CELL_SIZE / 2};
+    const SDL_Point origin = {app->layout.field.x, app->layout.field.y};
+    const SDL_Point corner = render_cell_position(origin, app->layout.portrait, cell);
+
+    return (SDL_Point){corner.x + CELL_SIZE / 2, corner.y + CELL_SIZE / 2};
 }
 
 static void handle_eat(struct app *app, const struct game_event *event)
 {
     const struct theme *theme = theme_get(app->profile.settings.theme);
-    const SDL_Point center = cell_center(event->cell);
+    const SDL_Point center = cell_center(app, event->cell);
     char string[POPUP_LENGTH];
 
     SDL_snprintf(string, sizeof(string), "+%d", event->points);
@@ -243,7 +275,7 @@ static void handle_eat(struct app *app, const struct game_event *event)
 
 static void handle_bonus_take(struct app *app, const struct game_event *event)
 {
-    const SDL_Point center = cell_center(event->cell);
+    const SDL_Point center = cell_center(app, event->cell);
     const SDL_Color color = render_bonus_color(event->bonus);
     char string[POPUP_LENGTH];
 
@@ -263,7 +295,7 @@ static void handle_impact(struct app *app, const struct game_event *event, enum 
                           int shake_ms)
 {
     const struct theme *theme = theme_get(app->profile.settings.theme);
-    const SDL_Point center = cell_center(event->cell);
+    const SDL_Point center = cell_center(app, event->cell);
 
     effects_burst(&app->effects, center.x, center.y, DEATH_PARTICLES, theme->snake_light);
 
@@ -539,7 +571,8 @@ static void playing_command(struct app *app, enum command command)
     case COMMAND_RIGHT:
     case COMMAND_DOWN:
     case COMMAND_LEFT: {
-        const enum direction direction = (enum direction)(command - COMMAND_UP);
+        const int quarter_turns = app->layout.portrait ? 1 : 0;
+        const enum direction direction = (enum direction)((command - COMMAND_UP + quarter_turns) % 4);
 
         if (direction != direction_opposite(app->game.direction) || app->game.turn_count > 0) {
             game_turn(&app->game, direction);
