@@ -31,6 +31,25 @@ meson install -C build
 This installs the binary, the application menu entry, the icon, and the license texts.
 The binary directory (`~/.local/bin`) must be in `PATH` for the menu entry to work.
 
+## Android
+
+The APK is built for `arm64-v8a` and runs on Android 8.0 or newer.
+
+Requirements:
+
+- JDK 21
+- Gradle 9.9
+- Android Gradle Plugin 9.5.2, downloaded by Gradle
+- Android SDK platform 36, NDK 28.2.13676358 and CMake 3.22.1
+- Source trees of SDL 3.4.18 and SDL3_ttf 3.2.2, including `external/freetype`
+
+Gradle finds the SDK through `ANDROID_HOME`. Build the debug APK and install it on a connected device:
+
+```sh
+gradle -p android :app:assembleDebug -Psdl3.dir=/path/to/SDL -Psdl3ttf.dir=/path/to/SDL_ttf
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
 ## Modes
 
 | Mode     | Rules                                                |
@@ -82,6 +101,13 @@ Zen runs do not count for missions or single-run achievements.
 | Restart    | R                    | North              |
 | Fullscreen | F11                  |                    |
 
+On a touch screen, swipe anywhere to turn. One swipe can make several turns while the finger stays down.
+The pause button is next to the field, and menu items are chosen with a tap.
+On Android, the system back gesture works as Back, and the game pauses when it goes to the background.
+
+When the window is much taller than it is wide, the screens switch to a portrait layout.
+The field is shown turned by a quarter turn, so best scores are shared between both layouts.
+
 W, A, S, D, P, and R can be changed in the settings. The other keys are fixed.
 
 Menus also work with the mouse. The right button goes back.
@@ -94,6 +120,8 @@ Resuming waits for input, or counts down if enabled in the settings.
 ## Acknowledgments
 
 - [Silkscreen](https://github.com/googlefonts/silkscreen) font, [SIL Open Font License 1.1](assets/fonts/OFL.txt)
+- [SDL](https://github.com/libsdl-org/SDL) and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf), zlib license
+- The Android APK includes [FreeType](https://freetype.org). Portions of this software are copyright The FreeType Project.
 
 ## License
 
