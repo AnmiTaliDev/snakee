@@ -66,6 +66,7 @@ static void build_settings(struct menu *menu, const struct settings *settings)
     add_option(menu, ITEM_VOLUME, "Volume", volume);
     add_option(menu, ITEM_SMOOTH, "Smooth motion", toggle_name(settings->smooth));
     add_option(menu, ITEM_SHAKE, "Screen shake", toggle_name(settings->shake));
+    add_option(menu, ITEM_RUMBLE, "Vibration", toggle_name(settings->rumble));
     add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
     add_button(menu, ITEM_BACK, "Back");
     layout(menu, 86, ITEM_WIDTH);

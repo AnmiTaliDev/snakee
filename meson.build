@@ -25,6 +25,7 @@ executable(
     'src/audio.c',
     'src/draw.c',
     'src/effects.c',
+    'src/gamepad.c',
     'src/input.c',
     'src/main.c',
     'src/menu.c',

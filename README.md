@@ -55,6 +55,10 @@ Bonuses appear in No walls, Maze, and Sprint.
 | Fullscreen | F11              |                    |
 
 Menus also work with the mouse. The right button goes back.
+Gamepads can be connected at any time, and the one used last is active.
+On-screen hints follow the last used device.
+Vibration can be turned off in the settings.
+The game pauses when the active gamepad is disconnected.
 The game pauses when the window loses focus.
 
 ## Acknowledgments

@@ -2,6 +2,7 @@
 #include "app.h"
 
 #include "config.h"
+#include "gamepad.h"
 #include "render.h"
 #include "theme.h"
 
@@ -126,8 +127,6 @@ void app_quit(struct app *app)
 
     save(app);
     audio_quit(&app->audio);
-    SDL_CloseGamepad(app->gamepad);
-    app->gamepad = nullptr;
 }
 
 void app_toggle_fullscreen(struct app *app)
@@ -152,6 +151,7 @@ static void handle_eat(struct app *app, const struct game_event *event)
     effects_burst(&app->effects, center.x, center.y, EAT_PARTICLES, theme->food);
     effects_popup(&app->effects, center.x, center.y - CELL_SIZE, string, theme->text);
     play(app, SOUND_EAT, SDL_max(event->combo - 1, 0) * 2);
+    gamepad_rumble(app, RUMBLE_EAT);
 }
 
 static void handle_bonus_take(struct app *app, const struct game_event *event)
@@ -169,9 +169,11 @@ static void handle_bonus_take(struct app *app, const struct game_event *event)
     effects_burst(&app->effects, center.x, center.y, BONUS_PARTICLES, color);
     effects_popup(&app->effects, center.x, center.y - CELL_SIZE * 2, string, color);
     play(app, SOUND_BONUS_TAKE, 0);
+    gamepad_rumble(app, RUMBLE_BONUS);
 }
 
-static void handle_impact(struct app *app, const struct game_event *event, enum sound sound, int shake_ms)
+static void handle_impact(struct app *app, const struct game_event *event, enum sound sound, enum rumble rumble,
+                          int shake_ms)
 {
     const struct theme *theme = theme_get(app->profile.settings.theme);
     const SDL_Point center = cell_center(event->cell);
@@ -183,6 +185,7 @@ static void handle_impact(struct app *app, const struct game_event *event, enum 
     }
 
     play(app, sound, 0);
+    gamepad_rumble(app, rumble);
 }
 
 static void finish_game(struct app *app)
@@ -204,10 +207,10 @@ static void handle_event(struct app *app, const struct game_event *event)
         handle_bonus_take(app, event);
         break;
     case EVENT_BITE:
-        handle_impact(app, event, SOUND_BITE, 180);
+        handle_impact(app, event, SOUND_BITE, RUMBLE_BITE, 180);
         break;
     case EVENT_DIE:
-        handle_impact(app, event, SOUND_DIE, 360);
+        handle_impact(app, event, SOUND_DIE, RUMBLE_DIE, 360);
         finish_game(app);
         break;
     case EVENT_TIME_UP:
@@ -280,6 +283,10 @@ static void change_option(struct app *app, enum menu_action action, int delta)
         break;
     case ITEM_SHAKE:
         settings->shake = !settings->shake;
+        break;
+    case ITEM_RUMBLE:
+        settings->rumble = !settings->rumble;
+        gamepad_rumble(app, RUMBLE_BONUS);
         break;
     case ITEM_FULLSCREEN:
         app_toggle_fullscreen(app);

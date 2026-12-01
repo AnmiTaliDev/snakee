@@ -29,6 +29,7 @@ enum menu_action {
     ITEM_VOLUME,
     ITEM_SMOOTH,
     ITEM_SHAKE,
+    ITEM_RUMBLE,
     ITEM_FULLSCREEN,
     ITEM_BACK,
     ITEM_RESUME,

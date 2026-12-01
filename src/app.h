@@ -26,6 +26,7 @@ struct app {
     SDL_Renderer *renderer;
     SDL_Gamepad *gamepad;
     int stick_direction;
+    bool using_gamepad;
 
     struct text text;
     struct audio audio;

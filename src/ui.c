@@ -3,6 +3,7 @@
 
 #include "config.h"
 #include "draw.h"
+#include "gamepad.h"
 #include "render.h"
 #include "theme.h"
 
@@ -93,7 +94,16 @@ static void draw_main_screen(struct app *app)
     draw_menu(app);
     draw_label(app, game_mode_description(settings->mode), CENTER_X, 220, 1, ALIGN_CENTER, theme->text);
     draw_label(app, best, CENTER_X, 236, 1, ALIGN_CENTER, theme->accent);
-    draw_label(app, "Arrows or mouse: choose.  Enter: confirm.", CENTER_X, 255, 1, ALIGN_CENTER, theme->text_dim);
+    char hint[64];
+
+    if (app->using_gamepad) {
+        SDL_snprintf(hint, sizeof(hint), "D-pad or stick: choose.  %s: confirm.",
+                     gamepad_button_name(app, SDL_GAMEPAD_BUTTON_SOUTH));
+    } else {
+        SDL_strlcpy(hint, "Arrows or mouse: choose.  Enter: confirm.", sizeof(hint));
+    }
+
+    draw_label(app, hint, CENTER_X, 255, 1, ALIGN_CENTER, theme->text_dim);
 }
 
 static void draw_settings_screen(struct app *app)
@@ -102,7 +112,38 @@ static void draw_settings_screen(struct app *app)
 
     draw_label(app, "SETTINGS", CENTER_X, 36, 3, ALIGN_CENTER, theme->text);
     draw_menu(app);
-    draw_label(app, "F11: fullscreen at any time", CENTER_X, 236, 1, ALIGN_CENTER, theme->text_dim);
+    char hint[64];
+
+    if (app->using_gamepad) {
+        SDL_snprintf(hint, sizeof(hint), "%s: back", gamepad_button_name(app, SDL_GAMEPAD_BUTTON_EAST));
+    } else {
+        SDL_strlcpy(hint, "F11: fullscreen at any time", sizeof(hint));
+    }
+
+    draw_label(app, hint, CENTER_X, 236, 1, ALIGN_CENTER, theme->text_dim);
+}
+
+static void draw_controls_help(const struct app *app)
+{
+    const struct theme *theme = current_theme(app);
+    char lines[4][64] = {
+        "Arrows / WASD: turn",
+        "Space / P: pause",
+        "R: restart    Esc: back",
+        "Eat quickly to build a combo up to x5",
+    };
+
+    if (app->using_gamepad) {
+        SDL_strlcpy(lines[0], "D-pad / left stick: turn", sizeof(lines[0]));
+        SDL_strlcpy(lines[1], "Start: pause", sizeof(lines[1]));
+        SDL_snprintf(lines[2], sizeof(lines[2]), "%s: restart    %s: back",
+                     gamepad_button_name(app, SDL_GAMEPAD_BUTTON_NORTH),
+                     gamepad_button_name(app, SDL_GAMEPAD_BUTTON_EAST));
+    }
+
+    for (int i = 0; i < (int)SDL_arraysize(lines); i++) {
+        draw_label(app, lines[i], CENTER_X, 54 + i * 16, 1, ALIGN_CENTER, theme->text);
+    }
 }
 
 static void draw_help_screen(struct app *app)
@@ -115,19 +156,11 @@ static void draw_help_screen(struct app *app)
         "Cut: shorter snake",
         "Double: double points",
     };
-    static const char *const controls[] = {
-        "Arrows / WASD / D-pad: turn",
-        "Space / P / Start: pause",
-        "R: restart    Esc: back",
-        "Eat quickly to build a combo up to x5",
-    };
     const struct theme *theme = current_theme(app);
 
     draw_label(app, "HOW TO PLAY", CENTER_X, 14, 3, ALIGN_CENTER, theme->text);
 
-    for (int i = 0; i < (int)SDL_arraysize(controls); i++) {
-        draw_label(app, controls[i], CENTER_X, 54 + i * 16, 1, ALIGN_CENTER, theme->text);
-    }
+    draw_controls_help(app);
 
     for (int bonus = BONUS_GOLD; bonus < BONUS_COUNT; bonus++) {
         const int y = 128 + (bonus - BONUS_GOLD) * 19;
@@ -236,7 +269,11 @@ static void draw_waiting_hint(struct app *app)
     const struct theme *theme = current_theme(app);
 
     draw_panel(app->renderer, (SDL_Rect){CENTER_X - 100, 214, 200, 28}, theme->panel, theme->border, theme->shadow);
-    draw_label(app, "Press a direction or Space", CENTER_X, 223, 1, ALIGN_CENTER, theme->accent);
+    char hint[64];
+
+    SDL_snprintf(hint, sizeof(hint), "Press a direction or %s",
+                 app->using_gamepad ? gamepad_button_name(app, SDL_GAMEPAD_BUTTON_SOUTH) : "Space");
+    draw_label(app, hint, CENTER_X, 223, 1, ALIGN_CENTER, theme->accent);
 }
 
 static void draw_pause_screen(struct app *app)
