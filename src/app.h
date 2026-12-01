@@ -12,6 +12,7 @@
 #include "storage.h"
 #include "text.h"
 #include "toast.h"
+#include "touch.h"
 
 enum command {
     COMMAND_UP,
@@ -37,6 +38,7 @@ struct app {
     int stick_direction;
     bool using_gamepad;
     struct layout layout;
+    struct touch touch;
 
     struct text text;
     struct audio audio;

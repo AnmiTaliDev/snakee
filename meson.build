@@ -35,6 +35,7 @@ executable(
     'src/render.c',
     'src/text.c',
     'src/toast.c',
+    'src/touch.c',
     'src/ui.c',
     'src/ui_campaign.c',
     'src/ui_progress.c',

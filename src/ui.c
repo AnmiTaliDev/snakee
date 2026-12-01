@@ -99,6 +99,8 @@ static void draw_main_screen(struct app *app)
     if (app->using_gamepad) {
         SDL_snprintf(hint, sizeof(hint), "D-pad or stick: choose.  %s: confirm.",
                      gamepad_button_name(app, SDL_GAMEPAD_BUTTON_SOUTH));
+    } else if (app->layout.touch) {
+        SDL_strlcpy(hint, "Tap to choose.", sizeof(hint));
     } else {
         SDL_strlcpy(hint, "Arrows or mouse: choose.  Enter: confirm.", sizeof(hint));
     }
@@ -150,7 +152,7 @@ static void draw_settings_screen(struct app *app)
     if (app->using_gamepad) {
         SDL_snprintf(hint, sizeof(hint), "%s: back", gamepad_button_name(app, SDL_GAMEPAD_BUTTON_EAST));
     } else {
-        SDL_strlcpy(hint, "F11: fullscreen at any time", sizeof(hint));
+        SDL_strlcpy(hint, app->layout.touch ? "" : "F11: fullscreen at any time", sizeof(hint));
     }
 
     draw_next_unlock(app, pick_y(app, 224, 414));
@@ -176,6 +178,10 @@ static void draw_controls_help(const struct app *app)
         SDL_snprintf(lines[2], sizeof(lines[2]), "%s: restart    %s: back",
                      gamepad_button_name(app, SDL_GAMEPAD_BUTTON_NORTH),
                      gamepad_button_name(app, SDL_GAMEPAD_BUTTON_EAST));
+    } else if (app->layout.touch) {
+        SDL_strlcpy(lines[0], "Swipe anywhere to turn", sizeof(lines[0]));
+        SDL_strlcpy(lines[1], "Keep your finger down to turn again", sizeof(lines[1]));
+        SDL_strlcpy(lines[2], "Pause button or Back: pause", sizeof(lines[2]));
     }
 
     for (int i = 0; i < (int)SDL_arraysize(lines); i++) {
@@ -338,6 +344,20 @@ static void draw_effect_badges(struct app *app)
     }
 }
 
+static void draw_pause_button(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+    const SDL_Rect button = layout_pause_button(&app->layout);
+    const int bar_height = button.h / 2;
+
+    draw_panel(app->renderer, button, theme->panel, theme->border, theme->shadow);
+
+    for (int side = -1; side <= 1; side += 2) {
+        draw_rect(app->renderer, button.x + button.w / 2 + side * 4 - 2, button.y + (button.h - bar_height) / 2, 4,
+                  bar_height, theme->text);
+    }
+}
+
 static void draw_game(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
@@ -354,6 +374,10 @@ static void draw_game(struct app *app)
     draw_hud(app);
     draw_effect_badges(app);
     effects_draw(&app->effects, app->renderer, &app->text, theme->shadow, app->layout.width);
+
+    if (app->layout.touch && app->screen == SCREEN_PLAYING) {
+        draw_pause_button(app);
+    }
 }
 
 static void draw_overlay(struct app *app, int y, int minimum_height, int padding)
@@ -396,7 +420,7 @@ static void draw_waiting_hint(struct app *app)
         SDL_snprintf(hint, sizeof(hint), "Press a direction or %s",
                      gamepad_button_name(app, SDL_GAMEPAD_BUTTON_SOUTH));
     } else {
-        SDL_strlcpy(hint, "Press a direction or Space", sizeof(hint));
+        SDL_strlcpy(hint, app->layout.touch ? "Swipe or tap to start" : "Press a direction or Space", sizeof(hint));
     }
 
     ui_label(app, hint, center_x(app), top + (has_goal ? 25 : 9), 1, ALIGN_CENTER, theme->accent);

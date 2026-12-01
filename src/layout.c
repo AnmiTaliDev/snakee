@@ -26,3 +26,12 @@ void layout_set_orientation(struct layout *layout, bool portrait)
         field_height,
     };
 }
+
+SDL_Rect layout_pause_button(const struct layout *layout)
+{
+    if (layout->portrait) {
+        return (SDL_Rect){layout->width / 2 - 32, layout->height - 40, 64, 32};
+    }
+
+    return (SDL_Rect){layout->width - 40, layout->field.y, 32, 32};
+}

@@ -11,6 +11,8 @@ static constexpr int SPACING = 18;
 static constexpr int MAIN_SPACING = 15;
 static constexpr int ITEM_WIDTH = 220;
 static constexpr int NARROW_ITEM_WIDTH = 160;
+static constexpr int COLUMN_WIDTH = 224;
+static constexpr int COLUMN_GAP = 8;
 
 struct placement {
     int top;
@@ -45,10 +47,28 @@ static void arrange(struct menu *menu, const struct layout *layout, struct place
     }
 }
 
-static void arrange_by_screen(struct menu *menu, const struct layout *layout, struct placement landscape,
-                              struct placement portrait)
+static void arrange_columns(struct menu *menu, const struct layout *layout, struct placement placement)
 {
-    arrange(menu, layout, layout->portrait ? portrait : landscape, ITEM_WIDTH);
+    const int rows = (menu->count + 1) / 2;
+    const int left = (layout->width - COLUMN_WIDTH * 2 - COLUMN_GAP) / 2;
+
+    for (int i = 0; i < menu->count; i++) {
+        menu->items[i].rect = (SDL_Rect){left + (i / rows) * (COLUMN_WIDTH + COLUMN_GAP),
+                                         placement.top + (i % rows) * placement.spacing, COLUMN_WIDTH,
+                                         placement.height};
+    }
+}
+
+static void arrange_by_screen(struct menu *menu, const struct layout *layout, struct placement desktop,
+                              struct placement touch, struct placement portrait)
+{
+    struct placement placement = layout->touch ? touch : desktop;
+
+    if (layout->portrait) {
+        placement = portrait;
+    }
+
+    arrange(menu, layout, placement, ITEM_WIDTH);
 }
 
 static const char *toggle_name(bool value)
@@ -75,6 +95,8 @@ static void build_main(struct menu *menu, const struct settings *settings, const
 
     if (layout->portrait) {
         arrange(menu, layout, (struct placement){96, 30, 26}, ITEM_WIDTH);
+    } else if (layout->touch) {
+        arrange_columns(menu, layout, (struct placement){72, 26, 22});
     } else {
         arrange(menu, layout, (struct placement){66, MAIN_SPACING, ITEM_HEIGHT}, ITEM_WIDTH);
     }
@@ -102,6 +124,8 @@ static void build_settings(struct menu *menu, const struct settings *settings, c
 
     if (layout->portrait) {
         arrange(menu, layout, (struct placement){70, 30, 26}, ITEM_WIDTH);
+    } else if (layout->touch) {
+        arrange_columns(menu, layout, (struct placement){60, 26, 22});
     } else {
         arrange(menu, layout, (struct placement){52, MAIN_SPACING, ITEM_HEIGHT}, ITEM_WIDTH);
     }
@@ -111,7 +135,7 @@ static void build_pager(struct menu *menu, const struct layout *layout, const ch
 {
     add_option(menu, ITEM_PAGE, "Page", page);
     add_button(menu, ITEM_BACK, "Back");
-    arrange_by_screen(menu, layout, (struct placement){226, SPACING, ITEM_HEIGHT},
+    arrange_by_screen(menu, layout, (struct placement){226, SPACING, ITEM_HEIGHT}, (struct placement){222, 23, 21},
                       (struct placement){414, 32, 26});
 }
 
@@ -137,13 +161,13 @@ static void build_campaign(struct menu *menu, const struct layout *layout, int l
     add_button(menu, ITEM_START_LEVEL, "Start");
     add_option(menu, ITEM_LEVEL, "Level", number);
     add_button(menu, ITEM_BACK, "Back");
-    arrange_by_screen(menu, layout, (struct placement){168, SPACING, ITEM_HEIGHT},
+    arrange_by_screen(menu, layout, (struct placement){168, SPACING, ITEM_HEIGHT}, (struct placement){160, 25, 22},
                       (struct placement){300, 32, 26});
 }
 
 static void arrange_overlay(struct menu *menu, const struct layout *layout, int offset)
 {
-    const bool large = layout->portrait;
+    const bool large = layout->portrait || layout->touch;
     const struct placement placement = {
         layout->height / 2 + offset,
         large ? 26 : SPACING,
@@ -184,7 +208,7 @@ static void build_keys(struct menu *menu, const struct layout *layout, const str
     add_button(menu, ITEM_RESET_KEYS, "Reset to default");
     add_button(menu, ITEM_BACK, "Back");
     arrange_by_screen(menu, layout, (struct placement){58, SPACING, ITEM_HEIGHT},
-                      (struct placement){100, 26, 22});
+                      (struct placement){58, SPACING, ITEM_HEIGHT}, (struct placement){100, 26, 22});
 }
 
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context)

@@ -222,6 +222,7 @@ void app_resize(struct app *app)
     if (portrait != app->layout.portrait) {
         pause_game(app);
         effects_reset(&app->effects);
+        app->touch.active = false;
     }
 
     layout_set_orientation(&app->layout, portrait);

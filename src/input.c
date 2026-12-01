@@ -103,24 +103,28 @@ void input_handle_event(struct app *app, SDL_Event *event)
         handle_key(app, &event->key);
         break;
     case SDL_EVENT_MOUSE_MOTION:
+        if (event->motion.which == SDL_TOUCH_MOUSEID) {
+            break;
+        }
+
         app->using_gamepad = false;
         SDL_ShowCursor();
         SDL_ConvertEventToRenderCoordinates(app->renderer, event);
         app_pointer_move(app, (int)event->motion.x, (int)event->motion.y);
         break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
-        handle_mouse_button(app, event);
+        if (event->button.which != SDL_TOUCH_MOUSEID) {
+            handle_mouse_button(app, event);
+        }
+        break;
+    case SDL_EVENT_FINGER_DOWN:
+    case SDL_EVENT_FINGER_MOTION:
+    case SDL_EVENT_FINGER_UP:
+    case SDL_EVENT_FINGER_CANCELED:
+        touch_handle_event(app, event);
         break;
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
         app_resize(app);
-        break;
-    case SDL_EVENT_WINDOW_FOCUS_LOST:
-    case SDL_EVENT_WINDOW_MINIMIZED:
-        music_set_active(&app->music, false);
-        app_focus_lost(app);
-        break;
-    case SDL_EVENT_WINDOW_FOCUS_GAINED:
-        app_focus_gained(app);
         break;
     default:
         gamepad_handle_event(app, event);

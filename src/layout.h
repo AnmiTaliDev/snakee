@@ -5,6 +5,7 @@
 
 struct layout {
     bool portrait;
+    bool touch;
     int width;
     int height;
     SDL_Rect field;
@@ -12,3 +13,4 @@ struct layout {
 
 bool layout_wants_portrait(int window_width, int window_height);
 void layout_set_orientation(struct layout *layout, bool portrait);
+SDL_Rect layout_pause_button(const struct layout *layout);
