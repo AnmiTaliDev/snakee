@@ -3,4 +3,17 @@
 
 #include <SDL3/SDL.h>
 
-void render_frame(SDL_Renderer *renderer);
+#include "game.h"
+#include "theme.h"
+
+struct playfield_view {
+    SDL_Point origin;
+    float progress;
+    Uint64 time_ms;
+};
+
+void render_background(SDL_Renderer *renderer, const struct theme *theme);
+void render_playfield(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
+                      struct playfield_view view);
+void render_bonus_icon(SDL_Renderer *renderer, const struct theme *theme, enum bonus_kind bonus, int x, int y);
+SDL_Color render_bonus_color(enum bonus_kind bonus);

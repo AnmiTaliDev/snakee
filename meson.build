@@ -9,11 +9,41 @@ project(
 )
 
 sdl3 = dependency('sdl3', version: '>=3.2.0')
+sdl3_ttf = dependency('sdl3-ttf', version: '>=3.2.0')
+math = meson.get_compiler('c').find_library('m', required: false)
+
+core = static_library(
+  'snakee-core',
+  files('src/game.c', 'src/level.c', 'src/storage.c', 'src/theme.c'),
+  dependencies: sdl3,
+)
 
 executable(
   'snakee',
-  files('src/main.c', 'src/render.c'),
-  dependencies: sdl3,
+  files(
+    'src/app.c',
+    'src/audio.c',
+    'src/draw.c',
+    'src/effects.c',
+    'src/input.c',
+    'src/main.c',
+    'src/menu.c',
+    'src/render.c',
+    'src/text.c',
+    'src/ui.c',
+  ),
   c_args: '-DSNAKEE_VERSION="' + meson.project_version() + '"',
+  link_with: core,
+  dependencies: [sdl3, sdl3_ttf, math],
   install: true,
 )
+
+test_game = executable(
+  'test_game',
+  files('tests/test_game.c'),
+  include_directories: include_directories('src'),
+  link_with: core,
+  dependencies: sdl3,
+)
+
+test('game', test_game, workdir: meson.current_build_dir())

@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <SDL3/SDL.h>
+
+#include "audio.h"
+#include "effects.h"
+#include "game.h"
+#include "menu.h"
+#include "storage.h"
+#include "text.h"
+
+enum command {
+    COMMAND_UP,
+    COMMAND_RIGHT,
+    COMMAND_DOWN,
+    COMMAND_LEFT,
+    COMMAND_CONFIRM,
+    COMMAND_BACK,
+    COMMAND_PAUSE,
+    COMMAND_RESTART,
+};
+
+struct app {
+    SDL_Window *window;
+    SDL_Renderer *renderer;
+    SDL_Gamepad *gamepad;
+    int stick_direction;
+
+    struct text text;
+    struct audio audio;
+    struct effects effects;
+    struct profile profile;
+    char save_path[4096];
+
+    enum screen screen;
+    int selected;
+    bool quit_requested;
+
+    struct game game;
+    bool waiting_for_input;
+    int over_elapsed_ms;
+    int record_at_start;
+    Uint64 time_ms;
+};
+
+void app_init(struct app *app);
+void app_quit(struct app *app);
+void app_update(struct app *app, int elapsed_ms);
+void app_command(struct app *app, enum command command);
+void app_pointer_move(struct app *app, int x, int y);
+void app_pointer_click(struct app *app, int x, int y);
+void app_focus_lost(struct app *app);
+void app_toggle_fullscreen(struct app *app);

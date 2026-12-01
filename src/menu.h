@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+
+#include <SDL3/SDL_rect.h>
+
+#include "storage.h"
+
+constexpr int MENU_CAPACITY = 8;
+constexpr int MENU_VALUE_LENGTH = 16;
+
+enum screen {
+    SCREEN_MENU,
+    SCREEN_SETTINGS,
+    SCREEN_HELP,
+    SCREEN_PLAYING,
+    SCREEN_PAUSE,
+    SCREEN_OVER,
+};
+
+enum menu_action {
+    ITEM_PLAY,
+    ITEM_MODE,
+    ITEM_MAP,
+    ITEM_SPEED,
+    ITEM_HELP,
+    ITEM_SETTINGS,
+    ITEM_QUIT,
+    ITEM_THEME,
+    ITEM_VOLUME,
+    ITEM_SMOOTH,
+    ITEM_SHAKE,
+    ITEM_FULLSCREEN,
+    ITEM_BACK,
+    ITEM_RESUME,
+    ITEM_RESTART,
+    ITEM_MAIN_MENU,
+};
+
+struct menu_item {
+    enum menu_action action;
+    const char *label;
+    char value[MENU_VALUE_LENGTH];
+    SDL_Rect rect;
+};
+
+struct menu {
+    struct menu_item items[MENU_CAPACITY];
+    int count;
+};
+
+void menu_build(struct menu *menu, enum screen screen, const struct settings *settings);
+bool menu_item_is_option(const struct menu_item *item);

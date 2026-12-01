@@ -3,41 +3,16 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
+#include "app.h"
 #include "config.h"
-#include "render.h"
+#include "input.h"
+#include "ui.h"
 
-struct app {
-    SDL_Window *window;
-    SDL_Renderer *renderer;
-};
+static constexpr int MAXIMUM_FRAME_MS = 50;
+static constexpr int HIDDEN_DELAY_MS = 50;
 
 static struct app app_state;
-
-static void toggle_fullscreen(SDL_Window *window)
-{
-    const bool is_fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-
-    if (!SDL_SetWindowFullscreen(window, !is_fullscreen)) {
-        SDL_Log("Failed to toggle fullscreen: %s", SDL_GetError());
-    }
-}
-
-static SDL_AppResult handle_key(struct app *app, const SDL_KeyboardEvent *key)
-{
-    if (key->repeat) {
-        return SDL_APP_CONTINUE;
-    }
-
-    switch (key->scancode) {
-    case SDL_SCANCODE_ESCAPE:
-        return SDL_APP_SUCCESS;
-    case SDL_SCANCODE_F11:
-        toggle_fullscreen(app->window);
-        return SDL_APP_CONTINUE;
-    default:
-        return SDL_APP_CONTINUE;
-    }
-}
+static Uint64 last_ticks;
 
 SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_unused]] char *argv[])
 {
@@ -46,7 +21,7 @@ SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_un
     *appstate = app;
     SDL_SetAppMetadata("snakee", SNAKEE_VERSION, nullptr);
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
+    if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD)) {
         SDL_Log("Failed to initialize SDL: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
@@ -69,31 +44,52 @@ SDL_AppResult SDL_AppInit(void **appstate, [[maybe_unused]] int argc, [[maybe_un
         SDL_Log("Failed to enable vsync: %s", SDL_GetError());
     }
 
+    if (!text_init(&app->text, app->renderer)) {
+        SDL_Log("Failed to load font: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    app_init(app);
+    last_ticks = SDL_GetTicks();
+
     return SDL_APP_CONTINUE;
 }
 
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
-    switch (event->type) {
-    case SDL_EVENT_QUIT:
+    struct app *app = appstate;
+
+    if (event->type == SDL_EVENT_QUIT) {
         return SDL_APP_SUCCESS;
-    case SDL_EVENT_KEY_DOWN:
-        return handle_key(appstate, &event->key);
-    default:
-        return SDL_APP_CONTINUE;
     }
+
+    input_handle_event(app, event);
+
+    return app->quit_requested ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
 }
 
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
     struct app *app = appstate;
+    const Uint64 now = SDL_GetTicks();
+    const int elapsed_ms = (int)SDL_min(now - last_ticks, (Uint64)MAXIMUM_FRAME_MS);
 
-    render_frame(app->renderer);
+    last_ticks = now;
+    app_update(app, elapsed_ms);
+    ui_draw(app);
     SDL_RenderPresent(app->renderer);
 
-    return SDL_APP_CONTINUE;
+    if ((SDL_GetWindowFlags(app->window) & (SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN)) != 0) {
+        SDL_Delay(HIDDEN_DELAY_MS);
+    }
+
+    return app->quit_requested ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
 }
 
-void SDL_AppQuit([[maybe_unused]] void *appstate, [[maybe_unused]] SDL_AppResult result)
+void SDL_AppQuit(void *appstate, [[maybe_unused]] SDL_AppResult result)
 {
+    struct app *app = appstate;
+
+    app_quit(app);
+    text_quit(&app->text);
 }

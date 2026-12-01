@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#include "menu.h"
+
+#include <SDL3/SDL_stdinc.h>
+
+#include "config.h"
+#include "theme.h"
+
+static constexpr int ITEM_HEIGHT = 16;
+static constexpr int ITEM_SPACING = 18;
+static constexpr int ITEM_WIDTH = 220;
+static constexpr int NARROW_ITEM_WIDTH = 160;
+
+bool menu_item_is_option(const struct menu_item *item)
+{
+    return item->value[0] != '\0';
+}
+
+static void add_option(struct menu *menu, enum menu_action action, const char *label, const char *value)
+{
+    struct menu_item *item = &menu->items[menu->count++];
+
+    *item = (struct menu_item){.action = action, .label = label};
+    SDL_strlcpy(item->value, value, sizeof(item->value));
+}
+
+static void add_button(struct menu *menu, enum menu_action action, const char *label)
+{
+    add_option(menu, action, label, "");
+}
+
+static void layout(struct menu *menu, int top, int width)
+{
+    for (int i = 0; i < menu->count; i++) {
+        menu->items[i].rect = (SDL_Rect){(SCREEN_WIDTH - width) / 2, top + i * ITEM_SPACING, width, ITEM_HEIGHT};
+    }
+}
+
+static const char *toggle_name(bool value)
+{
+    return value ? "On" : "Off";
+}
+
+static void build_main(struct menu *menu, const struct settings *settings)
+{
+    add_button(menu, ITEM_PLAY, "Play");
+    add_option(menu, ITEM_MODE, "Mode", game_mode_name(settings->mode));
+
+    if (settings->mode == MODE_MAZE) {
+        add_option(menu, ITEM_MAP, "Map", level_name(settings->map));
+    }
+
+    add_option(menu, ITEM_SPEED, "Speed", game_speed_name(settings->speed));
+    add_button(menu, ITEM_HELP, "How to play");
+    add_button(menu, ITEM_SETTINGS, "Settings");
+    add_button(menu, ITEM_QUIT, "Quit");
+    layout(menu, 86, ITEM_WIDTH);
+}
+
+static void build_settings(struct menu *menu, const struct settings *settings)
+{
+    char volume[MENU_VALUE_LENGTH];
+
+    SDL_snprintf(volume, sizeof(volume), "%d", settings->volume);
+    add_option(menu, ITEM_THEME, "Theme", theme_get(settings->theme)->name);
+    add_option(menu, ITEM_VOLUME, "Volume", volume);
+    add_option(menu, ITEM_SMOOTH, "Smooth motion", toggle_name(settings->smooth));
+    add_option(menu, ITEM_SHAKE, "Screen shake", toggle_name(settings->shake));
+    add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
+    add_button(menu, ITEM_BACK, "Back");
+    layout(menu, 86, ITEM_WIDTH);
+}
+
+void menu_build(struct menu *menu, enum screen screen, const struct settings *settings)
+{
+    menu->count = 0;
+
+    switch (screen) {
+    case SCREEN_MENU:
+        build_main(menu, settings);
+        break;
+    case SCREEN_SETTINGS:
+        build_settings(menu, settings);
+        break;
+    case SCREEN_HELP:
+        add_button(menu, ITEM_BACK, "Back");
+        layout(menu, 232, NARROW_ITEM_WIDTH);
+        break;
+    case SCREEN_PAUSE:
+        add_button(menu, ITEM_RESUME, "Resume");
+        add_button(menu, ITEM_RESTART, "Restart");
+        add_button(menu, ITEM_MAIN_MENU, "Main menu");
+        layout(menu, 130, NARROW_ITEM_WIDTH);
+        break;
+    case SCREEN_OVER:
+        add_button(menu, ITEM_RESTART, "Play again");
+        add_button(menu, ITEM_MAIN_MENU, "Main menu");
+        layout(menu, 152, NARROW_ITEM_WIDTH);
+        break;
+    case SCREEN_PLAYING:
+        break;
+    }
+}
