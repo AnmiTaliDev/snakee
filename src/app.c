@@ -10,6 +10,7 @@
 #include "theme.h"
 
 static constexpr int OVER_DELAY_MS = 700;
+static constexpr int COUNTDOWN_MS = 1800;
 static constexpr int OVER_INPUT_LOCK_MS = 450;
 static constexpr int EAT_PARTICLES = 12;
 static constexpr int BONUS_PARTICLES = 24;
@@ -32,6 +33,7 @@ static void open_screen(struct app *app, enum screen screen)
     app->screen = screen;
     app->selected = 0;
     app->page = 0;
+    app->rebinding = -1;
 }
 
 static bool game_in_progress(const struct app *app)
@@ -77,6 +79,7 @@ void app_build_menu(const struct app *app, struct menu *menu)
         .page = app->page,
         .campaign_level = app->campaign_level,
         .has_next_level = has_next_level,
+        .rebinding = app->rebinding,
     });
 }
 
@@ -122,6 +125,7 @@ static void start_game(struct app *app)
     }
 
     app->waiting_for_input = true;
+    app->countdown_ms = 0;
     app->over_elapsed_ms = 0;
     app->run_recorded = false;
     SDL_zeroa(app->mission_locked);
@@ -158,7 +162,10 @@ static void pause_game(struct app *app)
 
 static void resume_game(struct app *app)
 {
-    app->waiting_for_input = true;
+    const bool counts_down = app->profile.settings.countdown && app->game.played_ms > 0;
+
+    app->countdown_ms = counts_down ? COUNTDOWN_MS : 0;
+    app->waiting_for_input = !counts_down;
     open_screen(app, SCREEN_PLAYING);
 }
 
@@ -188,6 +195,7 @@ void app_init(struct app *app)
 {
     load_profile(app);
     audio_init(&app->audio);
+    app->held_command = -1;
     app->effects.random_state = SDL_GetTicksNS();
     open_screen(app, SCREEN_MENU);
 
@@ -322,7 +330,9 @@ void app_update(struct app *app, int elapsed_ms)
     effects_update(&app->effects, elapsed_ms);
     toasts_update(&app->toasts, elapsed_ms);
 
-    if (app->screen == SCREEN_PLAYING && !app->waiting_for_input) {
+    if (app->screen == SCREEN_PLAYING && app->countdown_ms > 0) {
+        app->countdown_ms = SDL_max(app->countdown_ms - elapsed_ms, 0);
+    } else if (app->screen == SCREEN_PLAYING && !app->waiting_for_input) {
         game_update(&app->game, elapsed_ms);
         drain_events(app);
         app_check_goals(app);
@@ -407,6 +417,9 @@ static void change_option(struct app *app, enum menu_action action, int delta)
         settings->rumble = !settings->rumble;
         gamepad_rumble(app, RUMBLE_BONUS);
         break;
+    case ITEM_COUNTDOWN:
+        settings->countdown = !settings->countdown;
+        break;
     case ITEM_FULLSCREEN:
         app_toggle_fullscreen(app);
         break;
@@ -430,6 +443,10 @@ static void go_back(struct app *app)
         save(app);
         open_screen(app, SCREEN_MENU);
         break;
+    case SCREEN_KEYS:
+        save(app);
+        open_screen(app, SCREEN_SETTINGS);
+        break;
     case SCREEN_PAUSE:
         resume_game(app);
         break;
@@ -442,11 +459,22 @@ static void go_back(struct app *app)
     }
 }
 
-static void activate(struct app *app, enum menu_action action)
+static void activate(struct app *app, const struct menu_item *item)
 {
+    const enum menu_action action = item->action;
+
     play(app, SOUND_SELECT, 0);
 
     switch (action) {
+    case ITEM_KEYS:
+        open_screen(app, SCREEN_KEYS);
+        break;
+    case ITEM_BINDING:
+        app->rebinding = item->binding;
+        break;
+    case ITEM_RESET_KEYS:
+        keys_reset(&app->profile.settings.bindings);
+        break;
     case ITEM_PLAY:
         launch_game(app, LAUNCH_FREE);
         break;
@@ -549,12 +577,12 @@ static void menu_command(struct app *app, enum command command)
         break;
     case COMMAND_LEFT:
     case COMMAND_RIGHT:
-        if (menu_item_is_option(item)) {
+        if (item->adjustable) {
             change_option(app, item->action, command == COMMAND_LEFT ? -1 : 1);
         }
         break;
     case COMMAND_CONFIRM:
-        activate(app, item->action);
+        activate(app, item);
         break;
     case COMMAND_BACK:
         go_back(app);
@@ -580,6 +608,11 @@ static bool input_locked(const struct app *app)
 void app_command(struct app *app, enum command command)
 {
     if (input_locked(app)) {
+        return;
+    }
+
+    if (app->rebinding >= 0) {
+        app->rebinding = -1;
         return;
     }
 
@@ -622,6 +655,8 @@ void app_pointer_click(struct app *app, int x, int y)
         return;
     }
 
+    app->rebinding = -1;
+
     struct menu menu;
 
     app_build_menu(app, &menu);
@@ -636,13 +671,30 @@ void app_pointer_click(struct app *app, int x, int y)
 
     app->selected = index;
 
-    if (menu_item_is_option(item)) {
+    if (item->adjustable) {
         const bool left_half_of_value = x >= item->rect.x + item->rect.w / 2 && x < item->rect.x + item->rect.w * 3 / 4;
 
         change_option(app, item->action, left_half_of_value ? -1 : 1);
     } else {
-        activate(app, item->action);
+        activate(app, item);
     }
+}
+
+void app_bind_key(struct app *app, SDL_Scancode key)
+{
+    if (key == SDL_SCANCODE_ESCAPE) {
+        app->rebinding = -1;
+        return;
+    }
+
+    if (!keys_assign(&app->profile.settings.bindings, (enum key_action)app->rebinding, key)) {
+        toasts_push(&app->toasts, "This key cannot be changed");
+        return;
+    }
+
+    app->rebinding = -1;
+    play(app, SOUND_SELECT, 0);
+    save(app);
 }
 
 void app_focus_lost(struct app *app)

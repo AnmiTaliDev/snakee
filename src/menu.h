@@ -32,6 +32,7 @@ enum screen {
     SCREEN_OVER,
     SCREEN_PROGRESS,
     SCREEN_CAMPAIGN,
+    SCREEN_KEYS,
 };
 
 enum menu_action {
@@ -55,7 +56,11 @@ enum menu_action {
     ITEM_SMOOTH,
     ITEM_SHAKE,
     ITEM_RUMBLE,
+    ITEM_COUNTDOWN,
     ITEM_FULLSCREEN,
+    ITEM_KEYS,
+    ITEM_BINDING,
+    ITEM_RESET_KEYS,
     ITEM_BACK,
     ITEM_RESUME,
     ITEM_RESTART,
@@ -66,6 +71,8 @@ struct menu_item {
     enum menu_action action;
     const char *label;
     char value[MENU_VALUE_LENGTH];
+    bool adjustable;
+    enum key_action binding;
     SDL_Rect rect;
 };
 
@@ -79,7 +86,7 @@ struct menu_context {
     int page;
     int campaign_level;
     bool has_next_level;
+    int rebinding;
 };
 
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context);
-bool menu_item_is_option(const struct menu_item *item);

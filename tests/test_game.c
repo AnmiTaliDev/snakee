@@ -6,6 +6,7 @@
 #include "campaign.h"
 #include "game.h"
 #include "goals.h"
+#include "keys.h"
 #include "theme.h"
 #include "hazards.h"
 #include "level.h"
@@ -379,6 +380,21 @@ static void test_combo_fives(void)
     CHECK(game.combo_fives == 1);
 }
 
+static void test_keys(void)
+{
+    struct key_bindings bindings;
+
+    keys_reset(&bindings);
+    CHECK(keys_valid(&bindings));
+    CHECK(!keys_assign(&bindings, KEY_ACTION_UP, SDL_SCANCODE_ESCAPE));
+    CHECK(keys_assign(&bindings, KEY_ACTION_UP, SDL_SCANCODE_S));
+    CHECK(bindings.keys[KEY_ACTION_UP] == SDL_SCANCODE_S);
+    CHECK(bindings.keys[KEY_ACTION_DOWN] == SDL_SCANCODE_W);
+    CHECK(keys_valid(&bindings));
+    bindings.keys[KEY_ACTION_LEFT] = bindings.keys[KEY_ACTION_RIGHT];
+    CHECK(!keys_valid(&bindings));
+}
+
 static void test_storage(const char *path)
 {
     struct profile saved;
@@ -386,6 +402,8 @@ static void test_storage(const char *path)
 
     profile_reset(&saved);
     saved.settings.theme = 2;
+    saved.settings.countdown = true;
+    keys_assign(&saved.settings.bindings, KEY_ACTION_UP, SDL_SCANCODE_I);
     saved.settings.skin = SKIN_STRIPES;
     saved.goals.achievements = 5;
     saved.goals.missions_completed = 2;
@@ -403,6 +421,8 @@ static void test_storage(const char *path)
     profile_load(&loaded, path);
     CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
     CHECK(loaded.settings.theme == 2);
+    CHECK(loaded.settings.countdown);
+    CHECK(loaded.settings.bindings.keys[KEY_ACTION_UP] == SDL_SCANCODE_I);
     CHECK(loaded.settings.skin == SKIN_STRIPES);
     CHECK(SDL_memcmp(&saved.goals, &loaded.goals, sizeof(saved.goals)) == 0);
     CHECK(loaded.campaign_completed == 5);
@@ -446,6 +466,7 @@ int main(void)
     test_campaign();
     test_goals();
     test_combo_fives();
+    test_keys();
     test_levels();
     test_long_runs();
     test_storage("test_profile.txt");

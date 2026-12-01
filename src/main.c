@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "config.h"
+#include "gamepad.h"
 #include "input.h"
 #include "ui.h"
 
@@ -75,6 +76,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     const int elapsed_ms = (int)SDL_min(now - last_ticks, (Uint64)MAXIMUM_FRAME_MS);
 
     last_ticks = now;
+    gamepad_update(app, elapsed_ms);
     app_update(app, elapsed_ms);
     ui_draw(app);
     SDL_RenderPresent(app->renderer);

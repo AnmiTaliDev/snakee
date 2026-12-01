@@ -3,23 +3,19 @@
 
 #include "gamepad.h"
 
-static bool key_command(SDL_Scancode scancode, enum command *command)
+static bool fixed_command(SDL_Scancode scancode, enum command *command)
 {
     switch (scancode) {
     case SDL_SCANCODE_UP:
-    case SDL_SCANCODE_W:
         *command = COMMAND_UP;
         return true;
     case SDL_SCANCODE_RIGHT:
-    case SDL_SCANCODE_D:
         *command = COMMAND_RIGHT;
         return true;
     case SDL_SCANCODE_DOWN:
-    case SDL_SCANCODE_S:
         *command = COMMAND_DOWN;
         return true;
     case SDL_SCANCODE_LEFT:
-    case SDL_SCANCODE_A:
         *command = COMMAND_LEFT;
         return true;
     case SDL_SCANCODE_RETURN:
@@ -31,15 +27,29 @@ static bool key_command(SDL_Scancode scancode, enum command *command)
     case SDL_SCANCODE_BACKSPACE:
         *command = COMMAND_BACK;
         return true;
-    case SDL_SCANCODE_P:
-        *command = COMMAND_PAUSE;
-        return true;
-    case SDL_SCANCODE_R:
-        *command = COMMAND_RESTART;
-        return true;
     default:
         return false;
     }
+}
+
+static bool key_command(const struct key_bindings *bindings, SDL_Scancode scancode, enum command *command)
+{
+    static const enum command commands[KEY_ACTION_COUNT] = {
+        COMMAND_UP, COMMAND_RIGHT, COMMAND_DOWN, COMMAND_LEFT, COMMAND_PAUSE, COMMAND_RESTART,
+    };
+
+    if (fixed_command(scancode, command)) {
+        return true;
+    }
+
+    const int action = keys_action(bindings, scancode);
+
+    if (action < 0) {
+        return false;
+    }
+
+    *command = commands[action];
+    return true;
 }
 
 static void handle_key(struct app *app, const SDL_KeyboardEvent *key)
@@ -51,16 +61,24 @@ static void handle_key(struct app *app, const SDL_KeyboardEvent *key)
         return;
     }
 
+    app->using_gamepad = false;
+
+    if (app->rebinding >= 0) {
+        if (!key->repeat) {
+            app_bind_key(app, key->scancode);
+        }
+        return;
+    }
+
     enum command command;
 
-    if (!key_command(key->scancode, &command)) {
+    if (!key_command(&app->profile.settings.bindings, key->scancode, &command)) {
         return;
     }
 
     const bool repeatable = command <= COMMAND_LEFT && app->screen != SCREEN_PLAYING;
 
     if (!key->repeat || repeatable) {
-        app->using_gamepad = false;
         SDL_HideCursor();
         app_command(app, command);
     }

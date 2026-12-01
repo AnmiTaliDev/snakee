@@ -126,7 +126,7 @@ static void draw_settings_screen(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
 
-    ui_label(app, "SETTINGS", CENTER_X, 24, 3, ALIGN_CENTER, theme->text);
+    ui_label(app, "SETTINGS", CENTER_X, 18, 3, ALIGN_CENTER, theme->text);
     ui_menu(app);
     char hint[64];
 
@@ -136,19 +136,22 @@ static void draw_settings_screen(struct app *app)
         SDL_strlcpy(hint, "F11: fullscreen at any time", sizeof(hint));
     }
 
-    draw_next_unlock(app, 222);
+    draw_next_unlock(app, 224);
     ui_label(app, hint, CENTER_X, 244, 1, ALIGN_CENTER, theme->text_dim);
 }
 
 static void draw_controls_help(const struct app *app)
 {
     const struct theme *theme = ui_theme(app);
-    char lines[4][64] = {
-        "Arrows / WASD: turn",
-        "Space / P: pause",
-        "R: restart    Esc: back",
-        "Eat quickly to build a combo up to x5",
-    };
+    const SDL_Scancode *keys = app->profile.settings.bindings.keys;
+    char lines[4][64] = {"", "", "", "Eat quickly to build a combo up to x5"};
+
+    SDL_snprintf(lines[0], sizeof(lines[0]), "Arrows or %s %s %s %s: turn",
+                 SDL_GetScancodeName(keys[KEY_ACTION_UP]), SDL_GetScancodeName(keys[KEY_ACTION_LEFT]),
+                 SDL_GetScancodeName(keys[KEY_ACTION_DOWN]), SDL_GetScancodeName(keys[KEY_ACTION_RIGHT]));
+    SDL_snprintf(lines[1], sizeof(lines[1]), "Space or %s: pause", SDL_GetScancodeName(keys[KEY_ACTION_PAUSE]));
+    SDL_snprintf(lines[2], sizeof(lines[2]), "%s: restart    Esc: back",
+                 SDL_GetScancodeName(keys[KEY_ACTION_RESTART]));
 
     if (app->using_gamepad) {
         SDL_strlcpy(lines[0], "D-pad / left stick: turn", sizeof(lines[0]));
@@ -409,6 +412,28 @@ static void draw_toast(struct app *app)
     ui_label(app, message, CENTER_X, 252, 1, ALIGN_CENTER, theme->text);
 }
 
+static void draw_countdown(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+    const int number = (app->countdown_ms + 599) / 600;
+    char string[4];
+
+    SDL_snprintf(string, sizeof(string), "%d", number);
+    draw_panel(app->renderer, (SDL_Rect){CENTER_X - 24, 108, 48, 48}, theme->panel, theme->accent, theme->shadow);
+    ui_label(app, string, CENTER_X + 2, 112, 4, ALIGN_CENTER, theme->accent);
+}
+
+static void draw_keys_screen(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+
+    ui_label(app, "KEY BINDINGS", CENTER_X, 18, 3, ALIGN_CENTER, theme->text);
+    ui_menu(app);
+    ui_label(app, "Arrows, Enter, Space, Esc and F11 are fixed.", CENTER_X, 214, 1, ALIGN_CENTER, theme->text_dim);
+    ui_label(app, app->rebinding >= 0 ? "Esc: cancel" : "Select an action to change its key.", CENTER_X, 232, 1,
+             ALIGN_CENTER, theme->accent);
+}
+
 void ui_draw(struct app *app)
 {
     render_background(app->renderer, ui_theme(app));
@@ -428,6 +453,8 @@ void ui_draw(struct app *app)
 
         if (app->waiting_for_input) {
             draw_waiting_hint(app);
+        } else if (app->countdown_ms > 0) {
+            draw_countdown(app);
         }
         break;
     case SCREEN_PAUSE:
@@ -443,6 +470,9 @@ void ui_draw(struct app *app)
         break;
     case SCREEN_CAMPAIGN:
         ui_campaign(app);
+        break;
+    case SCREEN_KEYS:
+        draw_keys_screen(app);
         break;
     }
 

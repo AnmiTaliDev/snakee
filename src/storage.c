@@ -17,6 +17,7 @@ void profile_reset(struct profile *profile)
         .speed = SPEED_NORMAL,
     };
     goals_reset(&profile->goals);
+    keys_reset(&profile->settings.bindings);
 }
 
 int *profile_record(struct profile *profile, enum game_mode mode, enum map_id map, enum game_speed speed)
@@ -43,6 +44,8 @@ static void apply_setting(struct settings *settings, const char *key, int value)
         settings->shake = value != 0;
     } else if (SDL_strcmp(key, "rumble") == 0) {
         settings->rumble = value != 0;
+    } else if (SDL_strcmp(key, "countdown") == 0) {
+        settings->countdown = value != 0;
     } else if (SDL_strcmp(key, "fullscreen") == 0) {
         settings->fullscreen = value != 0;
     } else if (SDL_strcmp(key, "mode") == 0 && in_range(value, MODE_FREE_COUNT)) {
@@ -139,6 +142,22 @@ static bool apply_goals(struct goals *goals, const char *line)
     return false;
 }
 
+static bool apply_binding(struct key_bindings *bindings, const char *line)
+{
+    int action = 0;
+    int key = 0;
+
+    if (SDL_sscanf(line, "key %d %d", &action, &key) != 2) {
+        return false;
+    }
+
+    if (in_range(action, KEY_ACTION_COUNT) && in_range(key, SDL_SCANCODE_COUNT)) {
+        bindings->keys[action] = (SDL_Scancode)key;
+    }
+
+    return true;
+}
+
 static void apply_line(struct profile *profile, const char *line)
 {
     int mode = 0;
@@ -147,7 +166,8 @@ static void apply_line(struct profile *profile, const char *line)
     int value = 0;
     char key[16];
 
-    if (apply_stat(&profile->stats, line) || apply_goals(&profile->goals, line)) {
+    if (apply_stat(&profile->stats, line) || apply_goals(&profile->goals, line)
+        || apply_binding(&profile->settings.bindings, line)) {
         return;
     }
 
@@ -206,6 +226,10 @@ void profile_load(struct profile *profile, const char *path)
 
     SDL_free(data);
     lock_unearned_rewards(profile);
+
+    if (!keys_valid(&profile->settings.bindings)) {
+        keys_reset(&profile->settings.bindings);
+    }
 }
 
 static void write_profile(const struct profile *profile, SDL_IOStream *stream)
@@ -215,7 +239,12 @@ static void write_profile(const struct profile *profile, SDL_IOStream *stream)
     SDL_IOprintf(stream, "theme %d\nskin %d\nvolume %d\n", settings->theme, settings->skin, settings->volume);
     SDL_IOprintf(stream, "smooth %d\nshake %d\nfullscreen %d\n", settings->smooth, settings->shake,
                  settings->fullscreen);
-    SDL_IOprintf(stream, "rumble %d\n", settings->rumble);
+    SDL_IOprintf(stream, "rumble %d\ncountdown %d\n", settings->rumble, settings->countdown);
+
+    for (int action = 0; action < KEY_ACTION_COUNT; action++) {
+        SDL_IOprintf(stream, "key %d %d\n", action, (int)settings->bindings.keys[action]);
+    }
+
     SDL_IOprintf(stream, "mode %d\nmap %d\nspeed %d\n", (int)settings->mode, (int)settings->map,
                  (int)settings->speed);
 

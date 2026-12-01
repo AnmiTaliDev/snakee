@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "menu.h"
 
+#include <SDL3/SDL_keyboard.h>
 #include <SDL3/SDL_stdinc.h>
 
 #include "config.h"
@@ -8,27 +9,27 @@
 
 static constexpr int ITEM_HEIGHT = 14;
 static constexpr int SPACING = 18;
-static constexpr int COMPACT_SPACING = 16;
 static constexpr int MAIN_SPACING = 15;
 static constexpr int ITEM_WIDTH = 220;
 static constexpr int NARROW_ITEM_WIDTH = 160;
 
-bool menu_item_is_option(const struct menu_item *item)
-{
-    return item->value[0] != '\0';
-}
-
-static void add_option(struct menu *menu, enum menu_action action, const char *label, const char *value)
+static struct menu_item *add_item(struct menu *menu, enum menu_action action, const char *label, const char *value)
 {
     struct menu_item *item = &menu->items[menu->count++];
 
     *item = (struct menu_item){.action = action, .label = label};
     SDL_strlcpy(item->value, value, sizeof(item->value));
+    return item;
+}
+
+static void add_option(struct menu *menu, enum menu_action action, const char *label, const char *value)
+{
+    add_item(menu, action, label, value)->adjustable = true;
 }
 
 static void add_button(struct menu *menu, enum menu_action action, const char *label)
 {
-    add_option(menu, action, label, "");
+    add_item(menu, action, label, "");
 }
 
 static void layout(struct menu *menu, int top, int spacing, int width)
@@ -73,9 +74,11 @@ static void build_settings(struct menu *menu, const struct settings *settings)
     add_option(menu, ITEM_SMOOTH, "Smooth motion", toggle_name(settings->smooth));
     add_option(menu, ITEM_SHAKE, "Screen shake", toggle_name(settings->shake));
     add_option(menu, ITEM_RUMBLE, "Vibration", toggle_name(settings->rumble));
+    add_option(menu, ITEM_COUNTDOWN, "Resume countdown", toggle_name(settings->countdown));
     add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
+    add_button(menu, ITEM_KEYS, "Key bindings");
     add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 68, COMPACT_SPACING, ITEM_WIDTH);
+    layout(menu, 52, MAIN_SPACING, ITEM_WIDTH);
 }
 
 static void build_progress(struct menu *menu, int page)
@@ -118,6 +121,20 @@ static void build_over(struct menu *menu, bool has_next_level)
     layout(menu, 146, SPACING, NARROW_ITEM_WIDTH);
 }
 
+static void build_keys(struct menu *menu, const struct settings *settings, int rebinding)
+{
+    for (int action = 0; action < KEY_ACTION_COUNT; action++) {
+        const char *name = rebinding == action ? "Press a key" : SDL_GetScancodeName(settings->bindings.keys[action]);
+        struct menu_item *item = add_item(menu, ITEM_BINDING, key_action_name((enum key_action)action), name);
+
+        item->binding = (enum key_action)action;
+    }
+
+    add_button(menu, ITEM_RESET_KEYS, "Reset to default");
+    add_button(menu, ITEM_BACK, "Back");
+    layout(menu, 58, SPACING, ITEM_WIDTH);
+}
+
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context)
 {
     const struct settings *settings = context.settings;
@@ -142,6 +159,9 @@ void menu_build(struct menu *menu, enum screen screen, struct menu_context conte
         break;
     case SCREEN_OVER:
         build_over(menu, context.has_next_level);
+        break;
+    case SCREEN_KEYS:
+        build_keys(menu, settings, context.rebinding);
         break;
     case SCREEN_CAMPAIGN:
         build_campaign(menu, context.campaign_level);

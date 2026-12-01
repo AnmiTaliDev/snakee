@@ -51,6 +51,10 @@ struct app {
     int run_day;
     int campaign_level;
     bool waiting_for_input;
+    int countdown_ms;
+    int rebinding;
+    int held_command;
+    int held_ms;
     int over_elapsed_ms;
     int record_at_start;
     bool run_recorded;
@@ -66,6 +70,7 @@ void app_command(struct app *app, enum command command);
 void app_pointer_move(struct app *app, int x, int y);
 void app_pointer_click(struct app *app, int x, int y);
 void app_focus_lost(struct app *app);
+void app_bind_key(struct app *app, SDL_Scancode key);
 void app_toggle_fullscreen(struct app *app);
 void app_build_menu(const struct app *app, struct menu *menu);
 int app_today(void);

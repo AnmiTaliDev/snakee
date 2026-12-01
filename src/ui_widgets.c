@@ -35,13 +35,13 @@ void ui_menu(struct app *app)
             draw_frame(app->renderer, item->rect.x, item->rect.y, item->rect.w, item->rect.h, 1, theme->accent);
         }
 
-        if (menu_item_is_option(item)) {
+        if (item->value[0] != '\0') {
             const int value_x = item->rect.x + item->rect.w * 3 / 4;
 
             ui_label(app, item->label, item->rect.x + 8, text_y, 1, ALIGN_LEFT, color);
             ui_label(app, item->value, value_x, text_y, 1, ALIGN_CENTER, color);
 
-            if (selected) {
+            if (selected && item->adjustable) {
                 ui_label(app, "<", item->rect.x + item->rect.w / 2 + 4, text_y, 1, ALIGN_LEFT, color);
                 ui_label(app, ">", item->rect.x + item->rect.w - 4, text_y, 1, ALIGN_RIGHT, color);
             }

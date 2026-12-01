@@ -4,6 +4,9 @@
 static constexpr int STICK_PRESS_THRESHOLD = 18000;
 static constexpr int STICK_RELEASE_THRESHOLD = 12000;
 static constexpr int STICK_NEUTRAL = -1;
+static constexpr int HOLD_NONE = -1;
+static constexpr int HOLD_DELAY_MS = 400;
+static constexpr int HOLD_INTERVAL_MS = 110;
 
 struct pulse {
     Uint16 low;
@@ -97,6 +100,29 @@ static bool button_command(Uint8 button, enum command *command)
     }
 }
 
+static void hold(struct app *app, int command)
+{
+    app->held_command = command;
+    app->held_ms = 0;
+}
+
+void gamepad_update(struct app *app, int elapsed_ms)
+{
+    if (app->held_command == HOLD_NONE) {
+        return;
+    }
+
+    app->held_ms += elapsed_ms;
+
+    if (app->held_ms >= HOLD_DELAY_MS) {
+        app->held_ms -= HOLD_INTERVAL_MS;
+
+        if (app->screen != SCREEN_PLAYING) {
+            app_command(app, (enum command)app->held_command);
+        }
+    }
+}
+
 static void use_gamepad(struct app *app, SDL_JoystickID id)
 {
     SDL_Gamepad *gamepad = SDL_GetGamepadFromID(id);
@@ -140,6 +166,7 @@ static void remove_gamepad(struct app *app, SDL_JoystickID id)
 
         app->gamepad = nullptr;
         app->using_gamepad = false;
+        hold(app, HOLD_NONE);
     }
 
     SDL_CloseGamepad(gamepad);
@@ -155,8 +182,21 @@ static void handle_button(struct app *app, const SDL_GamepadButtonEvent *button)
         return;
     }
 
+    if (command <= COMMAND_LEFT) {
+        hold(app, command);
+    }
+
     if (command != COMMAND_BACK || app->screen != SCREEN_MENU) {
         app_command(app, command);
+    }
+}
+
+static void handle_button_release(struct app *app, const SDL_GamepadButtonEvent *button)
+{
+    enum command command;
+
+    if (button_command(button->button, &command) && (int)command == app->held_command) {
+        hold(app, HOLD_NONE);
     }
 }
 
@@ -210,11 +250,13 @@ static void handle_axis(struct app *app, const SDL_GamepadAxisEvent *axis)
 
     if (direction == STICK_NEUTRAL) {
         app->stick_direction = STICK_NEUTRAL;
+        hold(app, HOLD_NONE);
         return;
     }
 
     use_gamepad(app, axis->which);
     app->stick_direction = direction;
+    hold(app, COMMAND_UP + direction);
     app_command(app, (enum command)(COMMAND_UP + direction));
 }
 
@@ -229,6 +271,9 @@ void gamepad_handle_event(struct app *app, const SDL_Event *event)
         break;
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         handle_button(app, &event->gbutton);
+        break;
+    case SDL_EVENT_GAMEPAD_BUTTON_UP:
+        handle_button_release(app, &event->gbutton);
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
         handle_axis(app, &event->gaxis);

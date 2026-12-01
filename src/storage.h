@@ -4,6 +4,7 @@
 #include "campaign.h"
 #include "game.h"
 #include "goals.h"
+#include "keys.h"
 #include "progress.h"
 
 constexpr int VOLUME_MAX = 10;
@@ -16,6 +17,8 @@ struct settings {
     bool shake;
     bool rumble;
     bool fullscreen;
+    bool countdown;
+    struct key_bindings bindings;
     enum game_mode mode;
     enum map_id map;
     enum game_speed speed;
