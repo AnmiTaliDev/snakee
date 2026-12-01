@@ -24,6 +24,7 @@ enum command {
 enum launch {
     LAUNCH_FREE,
     LAUNCH_DAILY,
+    LAUNCH_CAMPAIGN,
 };
 
 struct app {
@@ -47,6 +48,7 @@ struct app {
     struct game game;
     enum launch launch;
     int run_day;
+    int campaign_level;
     bool waiting_for_input;
     int over_elapsed_ms;
     int record_at_start;

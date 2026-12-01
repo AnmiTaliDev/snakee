@@ -53,7 +53,7 @@ struct game_setup setup_daily(int day)
 
 const char *game_mode_name(enum game_mode mode)
 {
-    static const char *const names[MODE_COUNT] = {"Classic", "No walls", "Maze", "Zen", "Sprint", "Chaos", "Daily"};
+    static const char *const names[MODE_COUNT] = {"Classic", "No walls", "Maze", "Zen", "Sprint", "Chaos", "Daily", "Campaign"};
 
     return names[mode];
 }
@@ -68,6 +68,7 @@ const char *game_mode_description(enum game_mode mode)
         "Score as much as you can in 60 seconds.",
         "Portals, patrols and runaway food.",
         "One map per day for everyone.",
+        "Twelve levels with goals.",
     };
 
     return descriptions[mode];

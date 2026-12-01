@@ -262,6 +262,30 @@ static void take_bonus(struct game *game)
         .kind = EVENT_BONUS_TAKE, .cell = game->snake[0], .bonus = bonus, .points = points});
 }
 
+int game_goal_value(const struct game *game)
+{
+    switch (game->rules.goal) {
+    case GOAL_FOOD:
+        return game->foods_eaten;
+    case GOAL_SCORE:
+        return game->score;
+    case GOAL_LENGTH:
+        return game->length;
+    case GOAL_NONE:
+        break;
+    }
+
+    return 0;
+}
+
+static void check_goal(struct game *game)
+{
+    if (game->status == GAME_RUNNING && game->rules.goal != GOAL_NONE
+        && game_goal_value(game) >= game->rules.goal_target) {
+        finish(game, GAME_COMPLETED, EVENT_COMPLETE);
+    }
+}
+
 static bool is_blocked(const struct game *game, struct cell cell)
 {
     return game->level.walls[cell.y][cell.x] || hazards_mover_at(game, cell);
@@ -332,6 +356,8 @@ static void step(struct game *game)
     if (eats) {
         eat_food(game);
     }
+
+    check_goal(game);
 }
 
 static int count_down(int value, int elapsed_ms)

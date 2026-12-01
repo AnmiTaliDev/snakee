@@ -53,6 +53,7 @@ static void build_main(struct menu *menu, const struct settings *settings)
     }
 
     add_option(menu, ITEM_SPEED, "Speed", game_speed_name(settings->speed));
+    add_button(menu, ITEM_CAMPAIGN, "Campaign");
     add_button(menu, ITEM_DAILY, "Daily run");
     add_button(menu, ITEM_PROGRESS, "Records");
     add_button(menu, ITEM_HELP, "How to play");
@@ -94,6 +95,28 @@ static void build_help(struct menu *menu, int page)
     layout(menu, 226, SPACING, ITEM_WIDTH);
 }
 
+static void build_campaign(struct menu *menu, int level)
+{
+    char number[MENU_VALUE_LENGTH];
+
+    SDL_snprintf(number, sizeof(number), "%d", level + 1);
+    add_button(menu, ITEM_START_LEVEL, "Start");
+    add_option(menu, ITEM_LEVEL, "Level", number);
+    add_button(menu, ITEM_BACK, "Back");
+    layout(menu, 168, SPACING, ITEM_WIDTH);
+}
+
+static void build_over(struct menu *menu, bool has_next_level)
+{
+    if (has_next_level) {
+        add_button(menu, ITEM_NEXT_LEVEL, "Next level");
+    }
+
+    add_button(menu, ITEM_RESTART, "Play again");
+    add_button(menu, ITEM_MAIN_MENU, "Main menu");
+    layout(menu, 146, SPACING, NARROW_ITEM_WIDTH);
+}
+
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context)
 {
     const struct settings *settings = context.settings;
@@ -117,9 +140,10 @@ void menu_build(struct menu *menu, enum screen screen, struct menu_context conte
         layout(menu, 130, SPACING, NARROW_ITEM_WIDTH);
         break;
     case SCREEN_OVER:
-        add_button(menu, ITEM_RESTART, "Play again");
-        add_button(menu, ITEM_MAIN_MENU, "Main menu");
-        layout(menu, 152, SPACING, NARROW_ITEM_WIDTH);
+        build_over(menu, context.has_next_level);
+        break;
+    case SCREEN_CAMPAIGN:
+        build_campaign(menu, context.campaign_level);
         break;
     case SCREEN_PROGRESS:
         build_progress(menu, context.page);

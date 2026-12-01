@@ -123,6 +123,14 @@ static void apply_line(struct profile *profile, const char *line)
         return;
     }
 
+    if (SDL_sscanf(line, "campaign %d", &value) == 1) {
+        if (in_range(value, CAMPAIGN_LEVEL_COUNT + 1)) {
+            profile->campaign_completed = value;
+        }
+
+        return;
+    }
+
     struct daily daily = {};
 
     if (SDL_sscanf(line, "daily %d %d %d", &daily.day, &daily.best, &daily.days_played) == 3) {
@@ -215,6 +223,7 @@ bool profile_save(const struct profile *profile, const char *path)
 
     write_profile(profile, stream);
     write_stats(&profile->stats, stream);
+    SDL_IOprintf(stream, "campaign %d\n", profile->campaign_completed);
     SDL_IOprintf(stream, "daily %d %d %d\n", profile->daily.day, profile->daily.best, profile->daily.days_played);
 
     const bool written = SDL_GetIOStatus(stream) != SDL_IO_STATUS_ERROR;

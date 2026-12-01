@@ -29,6 +29,7 @@ enum screen {
     SCREEN_PAUSE,
     SCREEN_OVER,
     SCREEN_PROGRESS,
+    SCREEN_CAMPAIGN,
 };
 
 enum menu_action {
@@ -36,6 +37,10 @@ enum menu_action {
     ITEM_MODE,
     ITEM_MAP,
     ITEM_SPEED,
+    ITEM_CAMPAIGN,
+    ITEM_LEVEL,
+    ITEM_START_LEVEL,
+    ITEM_NEXT_LEVEL,
     ITEM_DAILY,
     ITEM_PROGRESS,
     ITEM_PAGE,
@@ -69,6 +74,8 @@ struct menu {
 struct menu_context {
     const struct settings *settings;
     int page;
+    int campaign_level;
+    bool has_next_level;
 };
 
 void menu_build(struct menu *menu, enum screen screen, struct menu_context context);

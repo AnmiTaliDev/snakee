@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "campaign.h"
 #include "game.h"
 #include "hazards.h"
 #include "level.h"
@@ -300,6 +301,27 @@ static void test_hazard_placement(void)
     }
 }
 
+static void test_campaign(void)
+{
+    for (int level = 0; level < CAMPAIGN_LEVEL_COUNT; level++) {
+        const struct game_setup setup = setup_campaign(level);
+
+        game_start(&game, &setup);
+        CHECK(setup.rules.goal != GOAL_NONE);
+        CHECK(level_is_playable(&game.level));
+        CHECK(game.portal_count == setup.rules.portal_pairs);
+        CHECK(game.mover_count == setup.rules.mover_count);
+    }
+
+    const struct game_setup setup = setup_campaign(0);
+
+    game_start(&game, &setup);
+    game.foods_eaten = setup.rules.goal_target - 1;
+    game.food = (struct cell){START_COLUMN + 1, START_ROW};
+    first_step();
+    CHECK(game.status == GAME_COMPLETED);
+}
+
 static void test_storage(const char *path)
 {
     struct profile saved;
@@ -314,12 +336,14 @@ static void test_storage(const char *path)
     *profile_record(&saved, MODE_MAZE, MAP_LANES, SPEED_FAST) = 420;
     saved.stats.play_time_ms = 5000000000ULL;
     saved.stats.runs[MODE_SPRINT] = 7;
+    saved.campaign_completed = 5;
     saved.daily = (struct daily){20261201, 80, 3};
     CHECK(profile_save(&saved, path));
     CHECK(profile_save(&saved, path));
     profile_load(&loaded, path);
     CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
     CHECK(loaded.settings.theme == 2);
+    CHECK(loaded.campaign_completed == 5);
     CHECK(loaded.daily.best == 80 && loaded.daily.days_played == 3);
     CHECK(SDL_memcmp(&saved.stats, &loaded.stats, sizeof(saved.stats)) == 0);
     CHECK(loaded.settings.volume == 0);
@@ -351,6 +375,7 @@ int main(void)
     test_movers();
     test_runaway_food();
     test_hazard_placement();
+    test_campaign();
     test_levels();
     test_long_runs();
     test_storage("test_profile.txt");

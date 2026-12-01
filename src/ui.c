@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "ui.h"
 
+#include "campaign.h"
 #include "config.h"
 #include "draw.h"
 #include "gamepad.h"
 #include "render.h"
 #include "theme.h"
+#include "ui_campaign.h"
 #include "ui_progress.h"
 #include "ui_widgets.h"
 
@@ -45,7 +47,11 @@ static void draw_selection_info(struct app *app)
 
     app_build_menu(app, &menu);
 
-    if (menu.items[app->selected].action == ITEM_DAILY) {
+    if (menu.items[app->selected].action == ITEM_CAMPAIGN) {
+        SDL_strlcpy(description, game_mode_description(MODE_CAMPAIGN), sizeof(description));
+        SDL_snprintf(best, sizeof(best), "Completed %d of %d", app->profile.campaign_completed,
+                     CAMPAIGN_LEVEL_COUNT);
+    } else if (menu.items[app->selected].action == ITEM_DAILY) {
         const int today = app_today();
         const struct game_setup setup = setup_daily(today);
 
@@ -179,6 +185,32 @@ static void draw_bar(const struct app *app, int x, int y, int width, int value, 
     draw_rect(app->renderer, x, y, width * value / maximum, BAR_HEIGHT, color);
 }
 
+static void draw_hud_center(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+    const struct game *game = &app->game;
+    const int seconds = (game->time_left_ms + 999) / 1000;
+    char time[16] = "";
+    char string[48];
+
+    if (game->rules.time_limit_ms > 0) {
+        SDL_snprintf(time, sizeof(time), "%d:%02d", seconds / 60, seconds % 60);
+    }
+
+    if (game->mode == MODE_CAMPAIGN) {
+        SDL_snprintf(string, sizeof(string), "Goal %d/%d  %s",
+                     SDL_min(game_goal_value(game), game->rules.goal_target), game->rules.goal_target, time);
+    } else if (game->rules.time_limit_ms > 0) {
+        SDL_strlcpy(string, time, sizeof(string));
+    } else {
+        SDL_strlcpy(string, game_mode_name(game->mode), sizeof(string));
+    }
+
+    const bool urgent = game->rules.time_limit_ms > 0 && game->time_left_ms <= SPRINT_WARNING_MS;
+
+    ui_label(app, string, CENTER_X, HUD_Y, 1, ALIGN_CENTER, urgent ? theme->accent : theme->text);
+}
+
 static void draw_hud(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
@@ -194,17 +226,14 @@ static void draw_hud(struct app *app)
         draw_bar(app, FIELD_X + 100, HUD_Y + 11, 24, game->combo_left_ms, COMBO_WINDOW_MS, theme->accent);
     }
 
-    if (game->mode == MODE_SPRINT) {
-        const int seconds = (game->time_left_ms + 999) / 1000;
+    draw_hud_center(app);
 
-        SDL_snprintf(string, sizeof(string), "%d:%02d", seconds / 60, seconds % 60);
-        ui_label(app, string, CENTER_X, HUD_Y, 1, ALIGN_CENTER,
-                   game->time_left_ms <= SPRINT_WARNING_MS ? theme->accent : theme->text);
+    if (game->mode == MODE_CAMPAIGN) {
+        SDL_snprintf(string, sizeof(string), "Level %d", app->campaign_level + 1);
     } else {
-        ui_label(app, game_mode_name(game->mode), CENTER_X, HUD_Y, 1, ALIGN_CENTER, theme->text_dim);
+        SDL_snprintf(string, sizeof(string), "Best %d", SDL_max(app->record_at_start, game->score));
     }
 
-    SDL_snprintf(string, sizeof(string), "Best %d", SDL_max(app->record_at_start, game->score));
     ui_label(app, string, FIELD_X + FIELD_WIDTH, HUD_Y, 1, ALIGN_RIGHT, theme->text_dim);
 }
 
@@ -269,13 +298,21 @@ static void draw_overlay(struct app *app, int y, int height)
 static void draw_waiting_hint(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
-
-    draw_panel(app->renderer, (SDL_Rect){CENTER_X - 100, 214, 200, 28}, theme->panel, theme->border, theme->shadow);
+    const bool has_goal = app->game.rules.goal != GOAL_NONE;
+    const int top = has_goal ? 198 : 214;
     char hint[64];
+
+    draw_panel(app->renderer, (SDL_Rect){CENTER_X - 110, top, 220, has_goal ? 44 : 28}, theme->panel, theme->border,
+               theme->shadow);
+
+    if (has_goal) {
+        campaign_goal_text(&app->game.rules, hint, sizeof(hint));
+        ui_label(app, hint, CENTER_X, top + 9, 1, ALIGN_CENTER, theme->text);
+    }
 
     SDL_snprintf(hint, sizeof(hint), "Press a direction or %s",
                  app->using_gamepad ? gamepad_button_name(app, SDL_GAMEPAD_BUTTON_SOUTH) : "Space");
-    ui_label(app, hint, CENTER_X, 223, 1, ALIGN_CENTER, theme->accent);
+    ui_label(app, hint, CENTER_X, top + (has_goal ? 25 : 9), 1, ALIGN_CENTER, theme->accent);
 }
 
 static void draw_pause_screen(struct app *app)
@@ -287,6 +324,10 @@ static void draw_pause_screen(struct app *app)
 
 static const char *over_title(enum game_status status)
 {
+    if (status == GAME_COMPLETED) {
+        return "LEVEL CLEAR";
+    }
+
     if (status == GAME_TIME_UP) {
         return "TIME IS UP";
     }
@@ -299,12 +340,14 @@ static void draw_over_screen(struct app *app)
     const struct theme *theme = ui_theme(app);
     char string[48];
 
-    draw_overlay(app, 62, 136);
+    draw_overlay(app, 60, 148);
     ui_label(app, over_title(app->game.status), CENTER_X, 72, 2, ALIGN_CENTER, theme->text);
     SDL_snprintf(string, sizeof(string), "Score %d    Length %d", app->game.score, app->game.length);
     ui_label(app, string, CENTER_X, 104, 1, ALIGN_CENTER, theme->text);
 
-    if (app->game.score > app->record_at_start) {
+    if (app->game.mode == MODE_CAMPAIGN) {
+        ui_label(app, campaign_level_name(app->campaign_level), CENTER_X, 126, 1, ALIGN_CENTER, theme->accent);
+    } else if (app->game.score > app->record_at_start) {
         ui_label(app, "NEW BEST!", CENTER_X, 126, 1, ALIGN_CENTER,
                    (app->time_ms / 300) % 2 == 0 ? theme->accent : theme->text);
     } else {
@@ -346,6 +389,9 @@ void ui_draw(struct app *app)
         break;
     case SCREEN_PROGRESS:
         ui_progress(app);
+        break;
+    case SCREEN_CAMPAIGN:
+        ui_campaign(app);
         break;
     }
 }

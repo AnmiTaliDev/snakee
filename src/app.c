@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "app.h"
 
+#include "campaign.h"
 #include "config.h"
 #include "gamepad.h"
 #include "render.h"
@@ -38,6 +39,10 @@ static bool game_in_progress(const struct app *app)
 
 static void submit_score(struct app *app)
 {
+    if (app->game.mode == MODE_CAMPAIGN) {
+        return;
+    }
+
     int *record = profile_record(&app->profile, app->game.mode, app->game.rules.map, app->game.speed);
 
     if (app->game.score > *record) {
@@ -61,7 +66,14 @@ static void end_run(struct app *app)
 
 void app_build_menu(const struct app *app, struct menu *menu)
 {
-    menu_build(menu, app->screen, (struct menu_context){.settings = &app->profile.settings, .page = app->page});
+    const bool has_next_level = app->game.status == GAME_COMPLETED && app->campaign_level + 1 < CAMPAIGN_LEVEL_COUNT;
+
+    menu_build(menu, app->screen, (struct menu_context){
+        .settings = &app->profile.settings,
+        .page = app->page,
+        .campaign_level = app->campaign_level,
+        .has_next_level = has_next_level,
+    });
 }
 
 int app_today(void)
@@ -83,6 +95,10 @@ static struct game_setup next_setup(struct app *app)
     if (app->launch == LAUNCH_DAILY) {
         app->run_day = app_today();
         return setup_daily(app->run_day);
+    }
+
+    if (app->launch == LAUNCH_CAMPAIGN) {
+        return setup_campaign(app->campaign_level);
     }
 
     return setup_free(settings->mode, settings->map, settings->speed, SDL_GetTicksNS());
@@ -272,6 +288,11 @@ static void handle_event(struct app *app, const struct game_event *event)
         handle_impact(app, event, SOUND_DIE, RUMBLE_DIE, 360);
         finish_game(app);
         break;
+    case EVENT_COMPLETE:
+        app->profile.campaign_completed = SDL_max(app->profile.campaign_completed, app->campaign_level + 1);
+        play(app, SOUND_FINISH, 0);
+        finish_game(app);
+        break;
     case EVENT_TIME_UP:
     case EVENT_WIN:
         play(app, SOUND_FINISH, 0);
@@ -328,6 +349,10 @@ static void change_option(struct app *app, enum menu_action action, int delta)
     case ITEM_PAGE:
         app->page = cycle(app->page, delta, app->screen == SCREEN_HELP ? HELP_COUNT : PAGE_COUNT);
         break;
+    case ITEM_LEVEL:
+        app->campaign_level = cycle(app->campaign_level, delta,
+                                    SDL_min(app->profile.campaign_completed + 1, CAMPAIGN_LEVEL_COUNT));
+        break;
     case ITEM_MAP:
         settings->map = (enum map_id)cycle(settings->map, delta, MAP_COUNT);
         break;
@@ -369,6 +394,7 @@ static void go_back(struct app *app)
     case SCREEN_SETTINGS:
     case SCREEN_HELP:
     case SCREEN_PROGRESS:
+    case SCREEN_CAMPAIGN:
         save(app);
         open_screen(app, SCREEN_MENU);
         break;
@@ -391,6 +417,17 @@ static void activate(struct app *app, enum menu_action action)
     switch (action) {
     case ITEM_PLAY:
         launch_game(app, LAUNCH_FREE);
+        break;
+    case ITEM_CAMPAIGN:
+        app->campaign_level = SDL_min(app->profile.campaign_completed, CAMPAIGN_LEVEL_COUNT - 1);
+        open_screen(app, SCREEN_CAMPAIGN);
+        break;
+    case ITEM_START_LEVEL:
+        launch_game(app, LAUNCH_CAMPAIGN);
+        break;
+    case ITEM_NEXT_LEVEL:
+        app->campaign_level++;
+        launch_game(app, LAUNCH_CAMPAIGN);
         break;
     case ITEM_DAILY:
         launch_game(app, LAUNCH_DAILY);

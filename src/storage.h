@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "campaign.h"
 #include "game.h"
 #include "progress.h"
 
@@ -23,6 +24,7 @@ struct profile {
     int records[MODE_COUNT][MAP_COUNT][SPEED_COUNT];
     struct stats stats;
     struct daily daily;
+    int campaign_completed;
 };
 
 void profile_reset(struct profile *profile);

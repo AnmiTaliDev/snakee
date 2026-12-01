@@ -15,6 +15,7 @@ enum game_mode {
     MODE_SPRINT,
     MODE_CHAOS,
     MODE_DAILY,
+    MODE_CAMPAIGN,
     MODE_COUNT,
 };
 
@@ -25,6 +26,13 @@ enum game_speed {
     SPEED_NORMAL,
     SPEED_FAST,
     SPEED_COUNT,
+};
+
+enum goal_kind {
+    GOAL_NONE,
+    GOAL_FOOD,
+    GOAL_SCORE,
+    GOAL_LENGTH,
 };
 
 struct rules {
@@ -39,6 +47,8 @@ struct rules {
     int portal_pairs;
     int mover_count;
     int flee_every;
+    enum goal_kind goal;
+    int goal_target;
 };
 
 struct game_setup {

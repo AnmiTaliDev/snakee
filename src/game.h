@@ -46,6 +46,7 @@ enum game_status {
     GAME_DIED,
     GAME_TIME_UP,
     GAME_WON,
+    GAME_COMPLETED,
 };
 
 enum game_event_kind {
@@ -57,6 +58,7 @@ enum game_event_kind {
     EVENT_DIE,
     EVENT_TIME_UP,
     EVENT_WIN,
+    EVENT_COMPLETE,
 };
 
 struct cell {
@@ -133,6 +135,7 @@ void game_turn(struct game *game, enum direction direction);
 void game_update(struct game *game, int elapsed_ms);
 int game_step_interval(const struct game *game);
 float game_step_progress(const struct game *game);
+int game_goal_value(const struct game *game);
 enum direction direction_opposite(enum direction direction);
 struct cell direction_offset(enum direction direction);
 bool cell_equals(struct cell first, struct cell second);

@@ -49,7 +49,7 @@ static void draw_records(struct app *app)
     y += RECORD_ROW_HEIGHT + 3;
 
     for (int mode = 0; mode < MODE_COUNT; mode++) {
-        if (mode == MODE_MAZE) {
+        if (mode == MODE_MAZE || mode == MODE_CAMPAIGN) {
             continue;
         }
 
