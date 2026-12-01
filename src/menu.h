@@ -11,6 +11,8 @@ constexpr int MENU_VALUE_LENGTH = 16;
 enum progress_page {
     PAGE_RECORDS,
     PAGE_STATISTICS,
+    PAGE_MISSIONS,
+    PAGE_ACHIEVEMENTS,
     PAGE_COUNT,
 };
 
@@ -48,6 +50,7 @@ enum menu_action {
     ITEM_SETTINGS,
     ITEM_QUIT,
     ITEM_THEME,
+    ITEM_SKIN,
     ITEM_VOLUME,
     ITEM_SMOOTH,
     ITEM_SHAKE,

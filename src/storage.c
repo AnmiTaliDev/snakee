@@ -16,6 +16,7 @@ void profile_reset(struct profile *profile)
         .mode = MODE_WRAP,
         .speed = SPEED_NORMAL,
     };
+    goals_reset(&profile->goals);
 }
 
 int *profile_record(struct profile *profile, enum game_mode mode, enum map_id map, enum game_speed speed)
@@ -32,6 +33,8 @@ static void apply_setting(struct settings *settings, const char *key, int value)
 {
     if (SDL_strcmp(key, "theme") == 0 && in_range(value, THEME_COUNT)) {
         settings->theme = value;
+    } else if (SDL_strcmp(key, "skin") == 0 && in_range(value, SKIN_COUNT)) {
+        settings->skin = value;
     } else if (SDL_strcmp(key, "volume") == 0 && in_range(value, VOLUME_MAX + 1)) {
         settings->volume = value;
     } else if (SDL_strcmp(key, "smooth") == 0) {
@@ -111,6 +114,31 @@ static bool apply_stat(struct stats *stats, const char *line)
     return false;
 }
 
+static bool apply_goals(struct goals *goals, const char *line)
+{
+    struct goals parsed = *goals;
+    struct mission *missions = parsed.missions;
+    unsigned int achievements = 0;
+
+    if (SDL_sscanf(line, "achievements %u", &achievements) == 1) {
+        goals->achievements = achievements & ((1u << ACHIEVEMENT_COUNT) - 1);
+        return true;
+    }
+
+    if (SDL_sscanf(line, "missions %d %d %d %d %d %d %d %d", &parsed.missions_completed, &parsed.next_mission,
+                   &missions[0].index, &missions[0].tier, &missions[1].index, &missions[1].tier, &missions[2].index,
+                   &missions[2].tier)
+        == 8) {
+        if (goals_valid(&parsed)) {
+            *goals = parsed;
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
 static void apply_line(struct profile *profile, const char *line)
 {
     int mode = 0;
@@ -119,7 +147,7 @@ static void apply_line(struct profile *profile, const char *line)
     int value = 0;
     char key[16];
 
-    if (apply_stat(&profile->stats, line)) {
+    if (apply_stat(&profile->stats, line) || apply_goals(&profile->goals, line)) {
         return;
     }
 
@@ -147,6 +175,19 @@ static void apply_line(struct profile *profile, const char *line)
     }
 }
 
+static void lock_unearned_rewards(struct profile *profile)
+{
+    const int stars = goals_stars(&profile->goals);
+
+    if (theme_stars(profile->settings.theme) > stars) {
+        profile->settings.theme = 0;
+    }
+
+    if (skin_stars(profile->settings.skin) > stars) {
+        profile->settings.skin = SKIN_PLAIN;
+    }
+}
+
 void profile_load(struct profile *profile, const char *path)
 {
     profile_reset(profile);
@@ -164,13 +205,14 @@ void profile_load(struct profile *profile, const char *path)
     }
 
     SDL_free(data);
+    lock_unearned_rewards(profile);
 }
 
 static void write_profile(const struct profile *profile, SDL_IOStream *stream)
 {
     const struct settings *settings = &profile->settings;
 
-    SDL_IOprintf(stream, "theme %d\nvolume %d\n", settings->theme, settings->volume);
+    SDL_IOprintf(stream, "theme %d\nskin %d\nvolume %d\n", settings->theme, settings->skin, settings->volume);
     SDL_IOprintf(stream, "smooth %d\nshake %d\nfullscreen %d\n", settings->smooth, settings->shake,
                  settings->fullscreen);
     SDL_IOprintf(stream, "rumble %d\n", settings->rumble);
@@ -187,6 +229,16 @@ static void write_profile(const struct profile *profile, SDL_IOStream *stream)
             }
         }
     }
+}
+
+static void write_goals(const struct goals *goals, SDL_IOStream *stream)
+{
+    const struct mission *missions = goals->missions;
+
+    SDL_IOprintf(stream, "achievements %u\n", (unsigned int)goals->achievements);
+    SDL_IOprintf(stream, "missions %d %d %d %d %d %d %d %d\n", goals->missions_completed, goals->next_mission,
+                 missions[0].index, missions[0].tier, missions[1].index, missions[1].tier, missions[2].index,
+                 missions[2].tier);
 }
 
 static void write_stats(const struct stats *stats, SDL_IOStream *stream)
@@ -223,6 +275,7 @@ bool profile_save(const struct profile *profile, const char *path)
 
     write_profile(profile, stream);
     write_stats(&profile->stats, stream);
+    write_goals(&profile->goals, stream);
     SDL_IOprintf(stream, "campaign %d\n", profile->campaign_completed);
     SDL_IOprintf(stream, "daily %d %d %d\n", profile->daily.day, profile->daily.best, profile->daily.days_played);
 

@@ -14,7 +14,7 @@ math = meson.get_compiler('c').find_library('m', required: false)
 
 core = static_library(
   'snakee-core',
-  files('src/campaign.c', 'src/game.c', 'src/hazards.c', 'src/level.c', 'src/progress.c', 'src/rules.c', 'src/storage.c', 'src/theme.c'),
+  files('src/campaign.c', 'src/game.c', 'src/goals.c', 'src/hazards.c', 'src/level.c', 'src/progress.c', 'src/rules.c', 'src/storage.c', 'src/theme.c'),
   dependencies: sdl3,
 )
 
@@ -22,6 +22,7 @@ executable(
   'snakee',
   files(
     'src/app.c',
+    'src/app_goals.c',
     'src/audio.c',
     'src/draw.c',
     'src/effects.c',
@@ -31,6 +32,7 @@ executable(
     'src/menu.c',
     'src/render.c',
     'src/text.c',
+    'src/toast.c',
     'src/ui.c',
     'src/ui_campaign.c',
     'src/ui_progress.c',

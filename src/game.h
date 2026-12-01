@@ -118,6 +118,8 @@ struct game {
     int foods_eaten;
     int bonuses_taken;
     int portals_used;
+    int combo_fives;
+    int pure_foods;
     int runners_caught;
     int best_combo;
     int longest;

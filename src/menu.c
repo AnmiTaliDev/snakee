@@ -55,7 +55,7 @@ static void build_main(struct menu *menu, const struct settings *settings)
     add_option(menu, ITEM_SPEED, "Speed", game_speed_name(settings->speed));
     add_button(menu, ITEM_CAMPAIGN, "Campaign");
     add_button(menu, ITEM_DAILY, "Daily run");
-    add_button(menu, ITEM_PROGRESS, "Records");
+    add_button(menu, ITEM_PROGRESS, "Progress");
     add_button(menu, ITEM_HELP, "How to play");
     add_button(menu, ITEM_SETTINGS, "Settings");
     add_button(menu, ITEM_QUIT, "Quit");
@@ -68,18 +68,19 @@ static void build_settings(struct menu *menu, const struct settings *settings)
 
     SDL_snprintf(volume, sizeof(volume), "%d", settings->volume);
     add_option(menu, ITEM_THEME, "Theme", theme_get(settings->theme)->name);
+    add_option(menu, ITEM_SKIN, "Snake skin", skin_name(settings->skin));
     add_option(menu, ITEM_VOLUME, "Volume", volume);
     add_option(menu, ITEM_SMOOTH, "Smooth motion", toggle_name(settings->smooth));
     add_option(menu, ITEM_SHAKE, "Screen shake", toggle_name(settings->shake));
     add_option(menu, ITEM_RUMBLE, "Vibration", toggle_name(settings->rumble));
     add_option(menu, ITEM_FULLSCREEN, "Fullscreen", toggle_name(settings->fullscreen));
     add_button(menu, ITEM_BACK, "Back");
-    layout(menu, 86, COMPACT_SPACING, ITEM_WIDTH);
+    layout(menu, 68, COMPACT_SPACING, ITEM_WIDTH);
 }
 
 static void build_progress(struct menu *menu, int page)
 {
-    static const char *const pages[PAGE_COUNT] = {"Records", "Statistics"};
+    static const char *const pages[PAGE_COUNT] = {"Records", "Statistics", "Missions", "Achievements"};
 
     add_option(menu, ITEM_PAGE, "Page", pages[page]);
     add_button(menu, ITEM_BACK, "Back");

@@ -285,21 +285,30 @@ static void draw_link(SDL_Renderer *renderer, SDL_Point origin, struct cell from
              inset, color);
 }
 
-static void draw_snake_layer(SDL_Renderer *renderer, const struct game *game, struct playfield_view view, int inset,
-                             SDL_Color color)
+static void draw_segment(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
+                         struct playfield_view view, int index, int inset, const SDL_Color *fill)
 {
+    const SDL_Color color = fill != nullptr ? *fill : skin_color(view.skin, theme, index);
     const int last = game->length - 1;
 
-    draw_link(renderer, view.origin, game->previous_tail, game->snake[last], game->moves[last], view.progress, 1.0f,
-              inset, color);
-
-    for (int i = 1; i < last; i++) {
-        draw_link(renderer, view.origin, game->snake[i + 1], game->snake[i], game->moves[i], 0.0f, 1.0f, inset,
+    if (index == last) {
+        draw_link(renderer, view.origin, game->previous_tail, game->snake[last], game->moves[last], view.progress,
+                  1.0f, inset, color);
+    } else if (index == 0) {
+        draw_link(renderer, view.origin, game->snake[1], game->snake[0], game->moves[0], 0.0f, view.progress, inset,
                   color);
+    } else {
+        draw_link(renderer, view.origin, game->snake[index + 1], game->snake[index], game->moves[index], 0.0f, 1.0f,
+                  inset, color);
     }
+}
 
-    draw_link(renderer, view.origin, game->snake[1], game->snake[0], game->moves[0], 0.0f, view.progress, inset,
-              color);
+static void draw_snake_layer(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
+                             struct playfield_view view, int inset, const SDL_Color *fill)
+{
+    for (int index = game->length - 1; index >= 0; index--) {
+        draw_segment(renderer, theme, game, view, index, inset, fill);
+    }
 }
 
 static void draw_eyes(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
@@ -331,23 +340,18 @@ static void draw_eyes(SDL_Renderer *renderer, const struct theme *theme, const s
 static void draw_snake(SDL_Renderer *renderer, const struct theme *theme, const struct game *game,
                        struct playfield_view view)
 {
-    SDL_Color body = theme->snake;
-    SDL_Color shine = theme->snake_light;
     const bool ghost_ending = game->ghost_left_ms < BLINK_THRESHOLD_MS && (view.time_ms / BLINK_PERIOD_MS) % 2 == 0;
+    const bool ghost = game->ghost_left_ms > 0 && !ghost_ending;
+    const SDL_Color ghost_color = draw_mix(render_bonus_color(BONUS_GHOST), theme->tile_dark, 0.25f);
 
-    if (game->ghost_left_ms > 0 && !ghost_ending) {
-        body = draw_mix(render_bonus_color(BONUS_GHOST), theme->tile_dark, 0.25f);
-        shine = render_bonus_color(BONUS_GHOST);
-    }
+    draw_snake_layer(renderer, theme, game, view, OUTLINE_INSET, &theme->outline);
+    draw_snake_layer(renderer, theme, game, view, BODY_INSET, ghost ? &ghost_color : nullptr);
 
-    draw_snake_layer(renderer, game, view, OUTLINE_INSET, theme->outline);
-    draw_snake_layer(renderer, game, view, BODY_INSET, body);
-
-    for (int i = 2; i < game->length - 1; i += 2) {
+    for (int i = 2; view.skin == SKIN_PLAIN && i < game->length - 1; i += 2) {
         const SDL_Point position = cell_position(view.origin, game->snake[i]);
 
         draw_rect(renderer, position.x + SHINE_INSET, position.y + SHINE_INSET, CELL_SIZE - SHINE_INSET * 2,
-                  CELL_SIZE - SHINE_INSET * 2, shine);
+                  CELL_SIZE - SHINE_INSET * 2, ghost ? render_bonus_color(BONUS_GHOST) : theme->snake_light);
     }
 
     draw_eyes(renderer, theme, game, view);

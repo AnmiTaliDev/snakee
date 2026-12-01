@@ -10,6 +10,7 @@ struct playfield_view {
     SDL_Point origin;
     float progress;
     Uint64 time_ms;
+    int skin;
 };
 
 void render_background(SDL_Renderer *renderer, const struct theme *theme);

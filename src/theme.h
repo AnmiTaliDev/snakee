@@ -3,7 +3,16 @@
 
 #include <SDL3/SDL_pixels.h>
 
-constexpr int THEME_COUNT = 4;
+constexpr int THEME_COUNT = 7;
+
+enum skin_id {
+    SKIN_PLAIN,
+    SKIN_STRIPES,
+    SKIN_RAINBOW,
+    SKIN_GOLD,
+    SKIN_ZEBRA,
+    SKIN_COUNT,
+};
 
 struct theme {
     const char *name;
@@ -27,3 +36,7 @@ struct theme {
 };
 
 const struct theme *theme_get(int index);
+int theme_stars(int index);
+const char *skin_name(int skin);
+int skin_stars(int skin);
+SDL_Color skin_color(int skin, const struct theme *theme, int segment);

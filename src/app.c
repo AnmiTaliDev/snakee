@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "app.h"
 
+#include "app_goals.h"
+
 #include "campaign.h"
 #include "config.h"
 #include "gamepad.h"
@@ -62,6 +64,8 @@ static void end_run(struct app *app)
         stats_add_run(&app->profile.stats, &app->game);
         app->run_recorded = true;
     }
+
+    app_check_goals(app);
 }
 
 void app_build_menu(const struct app *app, struct menu *menu)
@@ -120,6 +124,7 @@ static void start_game(struct app *app)
     app->waiting_for_input = true;
     app->over_elapsed_ms = 0;
     app->run_recorded = false;
+    SDL_zeroa(app->mission_locked);
     open_screen(app, SCREEN_PLAYING);
     save(app);
 }
@@ -315,10 +320,12 @@ void app_update(struct app *app, int elapsed_ms)
     app->time_ms += (Uint64)elapsed_ms;
 
     effects_update(&app->effects, elapsed_ms);
+    toasts_update(&app->toasts, elapsed_ms);
 
     if (app->screen == SCREEN_PLAYING && !app->waiting_for_input) {
         game_update(&app->game, elapsed_ms);
         drain_events(app);
+        app_check_goals(app);
     }
 
     if (app->screen == SCREEN_PLAYING && app->game.status != GAME_RUNNING) {
@@ -336,6 +343,28 @@ void app_update(struct app *app, int elapsed_ms)
 static int cycle(int value, int delta, int count)
 {
     return (value + delta + count) % count;
+}
+
+static int cycle_theme(const struct app *app, int theme, int delta)
+{
+    const int stars = goals_stars(&app->profile.goals);
+
+    do {
+        theme = cycle(theme, delta, THEME_COUNT);
+    } while (theme_stars(theme) > stars);
+
+    return theme;
+}
+
+static int cycle_skin(const struct app *app, int skin, int delta)
+{
+    const int stars = goals_stars(&app->profile.goals);
+
+    do {
+        skin = cycle(skin, delta, SKIN_COUNT);
+    } while (skin_stars(skin) > stars);
+
+    return skin;
 }
 
 static void change_option(struct app *app, enum menu_action action, int delta)
@@ -360,7 +389,10 @@ static void change_option(struct app *app, enum menu_action action, int delta)
         settings->speed = (enum game_speed)cycle(settings->speed, delta, SPEED_COUNT);
         break;
     case ITEM_THEME:
-        settings->theme = cycle(settings->theme, delta, THEME_COUNT);
+        settings->theme = cycle_theme(app, settings->theme, delta);
+        break;
+    case ITEM_SKIN:
+        settings->skin = cycle_skin(app, settings->skin, delta);
         break;
     case ITEM_VOLUME:
         settings->volume = SDL_clamp(settings->volume + delta, 0, VOLUME_MAX);

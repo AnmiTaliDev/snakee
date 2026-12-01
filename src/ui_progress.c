@@ -2,6 +2,7 @@
 #include "ui_progress.h"
 
 #include "config.h"
+#include "draw.h"
 #include "ui_widgets.h"
 
 static constexpr int CENTER_X = SCREEN_WIDTH / 2;
@@ -104,16 +105,68 @@ static void draw_statistics(struct app *app)
     draw_stat(app, 9, "Favorite mode", favorite < 0 ? "-" : game_mode_name((enum game_mode)favorite));
 }
 
+static void draw_missions(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+    const struct goals *goals = &app->profile.goals;
+    char string[96];
+
+    for (int slot = 0; slot < MISSION_SLOTS; slot++) {
+        const int y = 56 + slot * 34;
+
+        draw_panel(app->renderer, (SDL_Rect){80, y, 320, 24}, theme->panel, theme->border, theme->shadow);
+        mission_text(goals->missions[slot], string, sizeof(string));
+        ui_label(app, string, CENTER_X, y + 7, 1, ALIGN_CENTER, theme->text);
+    }
+
+    SDL_snprintf(string, sizeof(string), "Missions completed: %d", goals->missions_completed);
+    ui_label(app, string, CENTER_X, 168, 1, ALIGN_CENTER, theme->text_dim);
+    SDL_snprintf(string, sizeof(string), "Stars: %d", goals_stars(goals));
+    ui_label(app, string, CENTER_X, 184, 1, ALIGN_CENTER, theme->accent);
+    ui_label(app, "Each mission and achievement gives a star.", CENTER_X, 204, 1, ALIGN_CENTER, theme->text_dim);
+}
+
+static void draw_achievements(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+
+    for (int achievement = 0; achievement < ACHIEVEMENT_COUNT; achievement++) {
+        const bool done = goals_has_achievement(&app->profile.goals, achievement);
+        const int y = 46 + achievement * 12;
+
+        draw_frame(app->renderer, 47, y + 2, 5, 5, 1, done ? theme->accent : theme->text_dim);
+
+        if (done) {
+            draw_rect(app->renderer, 48, y + 3, 3, 3, theme->accent);
+        }
+
+        ui_label(app, achievement_name(achievement), 60, y, 1, ALIGN_LEFT, done ? theme->accent : theme->text);
+        ui_label(app, achievement_description(achievement), 176, y, 1, ALIGN_LEFT,
+                 done ? theme->text : theme->text_dim);
+    }
+}
+
 void ui_progress(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
 
-    if (app->page == PAGE_RECORDS) {
-        ui_label(app, "RECORDS", CENTER_X, TITLE_Y, 3, ALIGN_CENTER, theme->text);
+    static const char *const titles[PAGE_COUNT] = {"RECORDS", "STATISTICS", "MISSIONS", "ACHIEVEMENTS"};
+
+    ui_label(app, titles[app->page], CENTER_X, TITLE_Y, 3, ALIGN_CENTER, theme->text);
+
+    switch (app->page) {
+    case PAGE_RECORDS:
         draw_records(app);
-    } else {
-        ui_label(app, "STATISTICS", CENTER_X, TITLE_Y, 3, ALIGN_CENTER, theme->text);
+        break;
+    case PAGE_STATISTICS:
         draw_statistics(app);
+        break;
+    case PAGE_MISSIONS:
+        draw_missions(app);
+        break;
+    default:
+        draw_achievements(app);
+        break;
     }
 
     ui_menu(app);

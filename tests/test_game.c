@@ -5,6 +5,8 @@
 
 #include "campaign.h"
 #include "game.h"
+#include "goals.h"
+#include "theme.h"
 #include "hazards.h"
 #include "level.h"
 #include "progress.h"
@@ -322,6 +324,61 @@ static void test_campaign(void)
     CHECK(game.status == GAME_COMPLETED);
 }
 
+static void test_goals(void)
+{
+    struct goals goals;
+    struct stats stats = {};
+    struct daily daily = {};
+
+    goals_reset(&goals);
+    start(MODE_CLASSIC);
+    CHECK(!goals_complete_mission(&goals, 0, &game));
+    game.foods_eaten = mission_target(goals.missions[0]);
+
+    const struct achievement_context context = {&stats, &daily, 0, &game};
+
+    CHECK(goals_complete_mission(&goals, 0, &game));
+    CHECK(goals.missions_completed == 1);
+    CHECK(goals_unlock_achievement(&goals, 0, context));
+    CHECK(!goals_unlock_achievement(&goals, 0, context));
+    CHECK(goals_stars(&goals) == 2);
+
+    for (int i = 0; i < 200; i++) {
+        game.foods_eaten = game.score = game.longest = 100000;
+        game.combo_fives = game.pure_foods = game.bonuses_taken = 100000;
+        game.portals_used = game.runners_caught = 100000;
+        game.played_ms = SDL_MAX_SINT32;
+        CHECK(goals_complete_mission(&goals, i % MISSION_SLOTS, &game));
+        CHECK(goals.missions[0].index != goals.missions[1].index);
+        CHECK(goals.missions[1].index != goals.missions[2].index);
+        CHECK(goals.missions[0].index != goals.missions[2].index);
+        CHECK(goals_valid(&goals));
+    }
+
+    start(MODE_ZEN);
+    game.foods_eaten = game.score = game.longest = 100000;
+    CHECK(!goals_complete_mission(&goals, 0, &game));
+    CHECK(!goals_unlock_achievement(&goals, 2, context));
+}
+
+static void test_combo_fives(void)
+{
+    start(MODE_CLASSIC);
+
+    for (int i = 1; i <= 7; i++) {
+        game.food = (struct cell){START_COLUMN + i, START_ROW};
+
+        if (i == 1) {
+            first_step();
+        } else {
+            advance(1);
+        }
+    }
+
+    CHECK(game.combo == COMBO_MAX);
+    CHECK(game.combo_fives == 1);
+}
+
 static void test_storage(const char *path)
 {
     struct profile saved;
@@ -329,6 +386,9 @@ static void test_storage(const char *path)
 
     profile_reset(&saved);
     saved.settings.theme = 2;
+    saved.settings.skin = SKIN_STRIPES;
+    saved.goals.achievements = 5;
+    saved.goals.missions_completed = 2;
     saved.settings.volume = 0;
     saved.settings.rumble = false;
     saved.settings.mode = MODE_MAZE;
@@ -343,6 +403,8 @@ static void test_storage(const char *path)
     profile_load(&loaded, path);
     CHECK(SDL_memcmp(&saved.records, &loaded.records, sizeof(saved.records)) == 0);
     CHECK(loaded.settings.theme == 2);
+    CHECK(loaded.settings.skin == SKIN_STRIPES);
+    CHECK(SDL_memcmp(&saved.goals, &loaded.goals, sizeof(saved.goals)) == 0);
     CHECK(loaded.campaign_completed == 5);
     CHECK(loaded.daily.best == 80 && loaded.daily.days_played == 3);
     CHECK(SDL_memcmp(&saved.stats, &loaded.stats, sizeof(saved.stats)) == 0);
@@ -356,6 +418,12 @@ static void test_storage(const char *path)
     profile_load(&loaded, path);
     CHECK(loaded.settings.theme == 0);
     CHECK(loaded.settings.volume == 6);
+    const char *locked = "theme 6\nskin 4\n";
+
+    CHECK(SDL_SaveFile(path, locked, SDL_strlen(locked)));
+    profile_load(&loaded, path);
+    CHECK(loaded.settings.theme == 0);
+    CHECK(loaded.settings.skin == SKIN_PLAIN);
     SDL_RemovePath(path);
 }
 
@@ -376,6 +444,8 @@ int main(void)
     test_runaway_food();
     test_hazard_placement();
     test_campaign();
+    test_goals();
+    test_combo_fives();
     test_levels();
     test_long_runs();
     test_storage("test_profile.txt");

@@ -9,6 +9,7 @@
 #include "menu.h"
 #include "storage.h"
 #include "text.h"
+#include "toast.h"
 
 enum command {
     COMMAND_UP,
@@ -53,6 +54,8 @@ struct app {
     int over_elapsed_ms;
     int record_at_start;
     bool run_recorded;
+    bool mission_locked[MISSION_SLOTS];
+    struct toasts toasts;
     Uint64 time_ms;
 };
 

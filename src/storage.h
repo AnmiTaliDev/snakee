@@ -3,12 +3,14 @@
 
 #include "campaign.h"
 #include "game.h"
+#include "goals.h"
 #include "progress.h"
 
 constexpr int VOLUME_MAX = 10;
 
 struct settings {
     int theme;
+    int skin;
     int volume;
     bool smooth;
     bool shake;
@@ -25,6 +27,7 @@ struct profile {
     struct stats stats;
     struct daily daily;
     int campaign_completed;
+    struct goals goals;
 };
 
 void profile_reset(struct profile *profile);

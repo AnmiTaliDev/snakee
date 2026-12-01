@@ -201,8 +201,15 @@ static void eat_food(struct game *game)
         game->runners_caught++;
     }
 
+    if (game->bonuses_taken == 0) {
+        game->pure_foods++;
+    }
+
     if (game->rules.combos) {
-        game->combo = game->combo_left_ms > 0 ? SDL_min(game->combo + 1, COMBO_MAX) : 1;
+        const int previous = game->combo_left_ms > 0 ? game->combo : 0;
+
+        game->combo = SDL_min(previous + 1, COMBO_MAX);
+        game->combo_fives += game->combo == COMBO_MAX && previous != COMBO_MAX ? 1 : 0;
         game->combo_left_ms = COMBO_WINDOW_MS;
         points *= game->combo;
         game->best_combo = SDL_max(game->best_combo, game->combo);

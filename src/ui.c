@@ -89,11 +89,44 @@ static void draw_main_screen(struct app *app)
     ui_label(app, hint, CENTER_X, 255, 1, ALIGN_CENTER, theme->text_dim);
 }
 
+static void draw_next_unlock(struct app *app, int y)
+{
+    const int stars = goals_stars(&app->profile.goals);
+    const char *name = nullptr;
+    const char *kind = "";
+    int needed = SDL_MAX_SINT32;
+    char string[64];
+
+    for (int theme = 0; theme < THEME_COUNT; theme++) {
+        if (theme_stars(theme) > stars && theme_stars(theme) < needed) {
+            needed = theme_stars(theme);
+            name = theme_get(theme)->name;
+            kind = "theme";
+        }
+    }
+
+    for (int skin = 0; skin < SKIN_COUNT; skin++) {
+        if (skin_stars(skin) > stars && skin_stars(skin) < needed) {
+            needed = skin_stars(skin);
+            name = skin_name(skin);
+            kind = "skin";
+        }
+    }
+
+    if (name == nullptr) {
+        SDL_snprintf(string, sizeof(string), "Stars %d. Everything is unlocked.", stars);
+    } else {
+        SDL_snprintf(string, sizeof(string), "Stars %d/%d for %s %s", stars, needed, name, kind);
+    }
+
+    ui_label(app, string, CENTER_X, y, 1, ALIGN_CENTER, ui_theme(app)->accent);
+}
+
 static void draw_settings_screen(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
 
-    ui_label(app, "SETTINGS", CENTER_X, 36, 3, ALIGN_CENTER, theme->text);
+    ui_label(app, "SETTINGS", CENTER_X, 24, 3, ALIGN_CENTER, theme->text);
     ui_menu(app);
     char hint[64];
 
@@ -103,7 +136,8 @@ static void draw_settings_screen(struct app *app)
         SDL_strlcpy(hint, "F11: fullscreen at any time", sizeof(hint));
     }
 
-    ui_label(app, hint, CENTER_X, 236, 1, ALIGN_CENTER, theme->text_dim);
+    draw_next_unlock(app, 222);
+    ui_label(app, hint, CENTER_X, 244, 1, ALIGN_CENTER, theme->text_dim);
 }
 
 static void draw_controls_help(const struct app *app)
@@ -274,6 +308,7 @@ static void draw_game(struct app *app)
         .origin = {FIELD_X + shake.x, FIELD_Y + shake.y},
         .progress = app->profile.settings.smooth ? game_step_progress(&app->game) : 1.0f,
         .time_ms = app->time_ms,
+        .skin = app->profile.settings.skin,
     };
 
     render_playfield(app->renderer, theme, &app->game, view);
@@ -358,6 +393,22 @@ static void draw_over_screen(struct app *app)
     ui_menu(app);
 }
 
+static void draw_toast(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+    const char *message = toasts_current(&app->toasts);
+
+    if (message == nullptr) {
+        return;
+    }
+
+    const int width = text_width(&app->text, message, 1) + 20;
+
+    draw_panel(app->renderer, (SDL_Rect){CENTER_X - width / 2, 250, width, 15}, theme->panel, theme->accent,
+               theme->shadow);
+    ui_label(app, message, CENTER_X, 252, 1, ALIGN_CENTER, theme->text);
+}
+
 void ui_draw(struct app *app)
 {
     render_background(app->renderer, ui_theme(app));
@@ -394,4 +445,6 @@ void ui_draw(struct app *app)
         ui_campaign(app);
         break;
     }
+
+    draw_toast(app);
 }
