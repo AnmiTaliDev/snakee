@@ -34,6 +34,8 @@ enum screen {
     SCREEN_PROGRESS,
     SCREEN_CAMPAIGN,
     SCREEN_KEYS,
+    SCREEN_MORE,
+    SCREEN_SETUP,
 };
 
 enum menu_action {
@@ -46,6 +48,8 @@ enum menu_action {
     ITEM_START_LEVEL,
     ITEM_NEXT_LEVEL,
     ITEM_DAILY,
+    ITEM_MORE,
+    ITEM_SETUP,
     ITEM_PROGRESS,
     ITEM_PAGE,
     ITEM_HELP,

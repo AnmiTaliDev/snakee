@@ -64,11 +64,13 @@ static void draw_selection_info(struct app *app)
 
     app_build_menu(app, &menu);
 
-    if (menu.items[app->selected].action == ITEM_CAMPAIGN) {
+    const enum menu_action action = menu.items[app->selected].action;
+
+    if (action == ITEM_CAMPAIGN) {
         SDL_strlcpy(description, game_mode_description(MODE_CAMPAIGN), sizeof(description));
         SDL_snprintf(best, sizeof(best), "Completed %d of %d", app->profile.campaign_completed,
                      CAMPAIGN_LEVEL_COUNT);
-    } else if (menu.items[app->selected].action == ITEM_DAILY) {
+    } else if (action == ITEM_DAILY) {
         const int today = app_today();
         const struct game_setup setup = setup_daily(today);
 
@@ -77,23 +79,22 @@ static void draw_selection_info(struct app *app)
                      setup.rules.portal_pairs > 0 ? ", portals" : "", setup.rules.mover_count > 0 ? ", patrols" : "",
                      setup.rules.flee_every > 0 ? ", runners" : "");
         SDL_snprintf(best, sizeof(best), "Today's best: %d", daily_best(&app->profile.daily, today));
-    } else {
+    } else if (action == ITEM_PLAY || app->screen == SCREEN_SETUP) {
         SDL_strlcpy(description, game_mode_description(settings->mode), sizeof(description));
-        SDL_snprintf(best, sizeof(best), "Best: %d",
+        SDL_snprintf(best, sizeof(best), "%s, %s. Best: %d", game_mode_name(settings->mode),
+                     game_speed_name(settings->speed),
                      *profile_record(&app->profile, settings->mode, settings->map, settings->speed));
+    } else {
+        return;
     }
 
     centered_text(app, description, pick_y(app, 220, 394), theme->text);
     centered_text(app, best, pick_y(app, 236, 426), theme->accent);
 }
 
-static void draw_main_screen(struct app *app)
+static void draw_choose_hint(struct app *app)
 {
     const struct theme *theme = ui_theme(app);
-    ui_label(app, "SNAKEE", center_x(app), pick_y(app, 12, 26), 4, ALIGN_CENTER, theme->snake_light);
-    draw_title_snake(app, pick_y(app, 52, 70));
-    ui_menu(app);
-    draw_selection_info(app);
     char hint[64];
 
     if (app->using_gamepad) {
@@ -106,6 +107,25 @@ static void draw_main_screen(struct app *app)
     }
 
     centered_text(app, hint, pick_y(app, 255, 454), theme->text_dim);
+}
+
+static void draw_main_screen(struct app *app)
+{
+    const struct theme *theme = ui_theme(app);
+
+    ui_label(app, "SNAKEE", center_x(app), pick_y(app, 12, 26), 4, ALIGN_CENTER, theme->snake_light);
+    draw_title_snake(app, pick_y(app, 52, 70));
+    ui_menu(app);
+    draw_selection_info(app);
+    draw_choose_hint(app);
+}
+
+static void draw_list_screen(struct app *app, const char *title)
+{
+    ui_label(app, title, center_x(app), pick_y(app, 18, 30), 3, ALIGN_CENTER, ui_theme(app)->text);
+    ui_menu(app);
+    draw_selection_info(app);
+    draw_choose_hint(app);
 }
 
 static void draw_next_unlock(struct app *app, int y)
@@ -520,6 +540,12 @@ void ui_draw(struct app *app)
     switch (app->screen) {
     case SCREEN_MENU:
         draw_main_screen(app);
+        break;
+    case SCREEN_MORE:
+        draw_list_screen(app, "MORE");
+        break;
+    case SCREEN_SETUP:
+        draw_list_screen(app, "GAME SETUP");
         break;
     case SCREEN_SETTINGS:
         draw_settings_screen(app);

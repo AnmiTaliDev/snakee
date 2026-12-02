@@ -36,6 +36,20 @@ static void open_screen(struct app *app, enum screen screen)
     app->rebinding = -1;
 }
 
+static void select_action(struct app *app, enum menu_action action)
+{
+    struct menu menu;
+
+    app_build_menu(app, &menu);
+
+    for (int i = 0; i < menu.count; i++) {
+        if (menu.items[i].action == action) {
+            app->selected = i;
+            return;
+        }
+    }
+}
+
 static bool game_in_progress(const struct app *app)
 {
     return app->screen == SCREEN_PLAYING || app->screen == SCREEN_PAUSE || app->screen == SCREEN_OVER;
@@ -485,16 +499,38 @@ static void go_back(struct app *app)
     case SCREEN_MENU:
         app->quit_requested = true;
         break;
-    case SCREEN_SETTINGS:
-    case SCREEN_HELP:
-    case SCREEN_PROGRESS:
     case SCREEN_CAMPAIGN:
         save(app);
         open_screen(app, SCREEN_MENU);
+        select_action(app, ITEM_CAMPAIGN);
+        break;
+    case SCREEN_MORE:
+        open_screen(app, SCREEN_MENU);
+        select_action(app, ITEM_MORE);
+        break;
+    case SCREEN_SETUP:
+        save(app);
+        open_screen(app, SCREEN_MORE);
+        select_action(app, ITEM_SETUP);
+        break;
+    case SCREEN_PROGRESS:
+        save(app);
+        open_screen(app, SCREEN_MORE);
+        select_action(app, ITEM_PROGRESS);
+        break;
+    case SCREEN_HELP:
+        open_screen(app, SCREEN_MORE);
+        select_action(app, ITEM_HELP);
+        break;
+    case SCREEN_SETTINGS:
+        save(app);
+        open_screen(app, SCREEN_MORE);
+        select_action(app, ITEM_SETTINGS);
         break;
     case SCREEN_KEYS:
         save(app);
         open_screen(app, SCREEN_SETTINGS);
+        select_action(app, ITEM_KEYS);
         break;
     case SCREEN_PAUSE:
         resume_game(app);
@@ -540,6 +576,12 @@ static void activate(struct app *app, const struct menu_item *item)
         break;
     case ITEM_DAILY:
         launch_game(app, LAUNCH_DAILY);
+        break;
+    case ITEM_MORE:
+        open_screen(app, SCREEN_MORE);
+        break;
+    case ITEM_SETUP:
+        open_screen(app, SCREEN_SETUP);
         break;
     case ITEM_PROGRESS:
         open_screen(app, SCREEN_PROGRESS);

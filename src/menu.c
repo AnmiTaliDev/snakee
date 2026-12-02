@@ -76,18 +76,23 @@ static const char *toggle_name(bool value)
     return value ? "On" : "Off";
 }
 
-static void build_main(struct menu *menu, const struct settings *settings, const struct layout *layout)
+static void arrange_list(struct menu *menu, const struct layout *layout)
+{
+    arrange_by_screen(menu, layout, (struct placement){76, SPACING, ITEM_HEIGHT}, (struct placement){72, 27, 22},
+                      (struct placement){110, 36, 30});
+}
+
+static void build_main(struct menu *menu)
 {
     add_button(menu, ITEM_PLAY, "Play");
-    add_option(menu, ITEM_MODE, "Mode", game_mode_name(settings->mode));
-
-    if (settings->mode == MODE_MAZE) {
-        add_option(menu, ITEM_MAP, "Map", level_name(settings->map));
-    }
-
-    add_option(menu, ITEM_SPEED, "Speed", game_speed_name(settings->speed));
     add_button(menu, ITEM_CAMPAIGN, "Campaign");
     add_button(menu, ITEM_DAILY, "Daily run");
+    add_button(menu, ITEM_MORE, "More");
+}
+
+static void build_more(struct menu *menu, const struct layout *layout)
+{
+    add_button(menu, ITEM_SETUP, "Game setup");
     add_button(menu, ITEM_PROGRESS, "Progress");
     add_button(menu, ITEM_HELP, "How to play");
     add_button(menu, ITEM_SETTINGS, "Settings");
@@ -96,13 +101,19 @@ static void build_main(struct menu *menu, const struct settings *settings, const
         add_button(menu, ITEM_QUIT, "Quit");
     }
 
-    if (layout->portrait) {
-        arrange(menu, layout, (struct placement){96, 30, 26}, ITEM_WIDTH);
-    } else if (layout->touch) {
-        arrange_columns(menu, layout, (struct placement){72, 26, 22});
-    } else {
-        arrange(menu, layout, (struct placement){66, MAIN_SPACING, ITEM_HEIGHT}, ITEM_WIDTH);
+    add_button(menu, ITEM_BACK, "Back");
+}
+
+static void build_setup(struct menu *menu, const struct settings *settings)
+{
+    add_option(menu, ITEM_MODE, "Mode", game_mode_name(settings->mode));
+
+    if (settings->mode == MODE_MAZE) {
+        add_option(menu, ITEM_MAP, "Map", level_name(settings->map));
     }
+
+    add_option(menu, ITEM_SPEED, "Speed", game_speed_name(settings->speed));
+    add_button(menu, ITEM_BACK, "Back");
 }
 
 static void build_settings(struct menu *menu, const struct settings *settings, const struct layout *layout)
@@ -225,7 +236,16 @@ void menu_build(struct menu *menu, enum screen screen, struct menu_context conte
 
     switch (screen) {
     case SCREEN_MENU:
-        build_main(menu, settings, context.layout);
+        build_main(menu);
+        arrange_list(menu, context.layout);
+        break;
+    case SCREEN_MORE:
+        build_more(menu, context.layout);
+        arrange_list(menu, context.layout);
+        break;
+    case SCREEN_SETUP:
+        build_setup(menu, settings);
+        arrange_list(menu, context.layout);
         break;
     case SCREEN_SETTINGS:
         build_settings(menu, settings, context.layout);
